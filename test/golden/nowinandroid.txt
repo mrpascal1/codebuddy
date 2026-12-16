@@ -1,0 +1,699 @@
+project nowinandroid
+build (main) main dir=. catalogs=libs
+build build-logic plugin dir=build-logic catalogs=libs
+module : root
+  plugins com.diffplug.spotless nowinandroid.root
+module :app app ns=com.google.samples.apps.nowinandroid
+  plugins androidx.baselineprofile com.android.application com.diffplug.spotless com.dropbox.dependency-guard com.google.android.gms.oss-licenses-plugin com.google.devtools.ksp com.google.firebase.crashlytics com.google.firebase.firebase-perf com.google.gms.google-services dagger.hilt.android.plugin io.github.takahirom.roborazzi nowinandroid.android.application nowinandroid.android.application.compose nowinandroid.android.application.firebase nowinandroid.android.application.flavors nowinandroid.android.application.jacoco nowinandroid.android.lint nowinandroid.hilt org.jetbrains.kotlin.plugin.compose org.jetbrains.kotlin.plugin.serialization
+module :app-nia-catalog app ns=com.google.samples.apps.niacatalog
+  plugins com.android.application com.diffplug.spotless com.dropbox.dependency-guard nowinandroid.android.application nowinandroid.android.application.compose nowinandroid.android.lint org.jetbrains.kotlin.plugin.compose
+module :benchmarks android-test ns=com.google.samples.apps.nowinandroid.benchmarks
+  plugins androidx.baselineprofile com.android.test nowinandroid.android.test
+module :core:analytics android-library ns=com.google.samples.apps.nowinandroid.core.analytics
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.library nowinandroid.android.library.compose nowinandroid.android.lint nowinandroid.hilt org.jetbrains.kotlin.plugin.compose
+module :core:common jvm
+  plugins com.diffplug.spotless com.google.devtools.ksp nowinandroid.android.lint nowinandroid.hilt nowinandroid.jvm.library org.jetbrains.kotlin.jvm
+module :core:data android-library ns=com.google.samples.apps.nowinandroid.core.data
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin kotlinx-serialization nowinandroid.android.library nowinandroid.android.library.jacoco nowinandroid.android.lint nowinandroid.hilt
+module :core:data-test android-library ns=com.google.samples.apps.nowinandroid.core.data.test
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.library nowinandroid.android.lint nowinandroid.hilt
+module :core:database android-library ns=com.google.samples.apps.nowinandroid.core.database
+  plugins androidx.room com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.library nowinandroid.android.library.jacoco nowinandroid.android.lint nowinandroid.android.room nowinandroid.hilt
+module :core:datastore android-library ns=com.google.samples.apps.nowinandroid.core.datastore
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.library nowinandroid.android.library.jacoco nowinandroid.android.lint nowinandroid.hilt
+module :core:datastore-proto jvm
+  plugins com.diffplug.spotless com.google.protobuf nowinandroid.android.lint nowinandroid.jvm.library org.jetbrains.kotlin.jvm
+module :core:datastore-test android-library ns=com.google.samples.apps.nowinandroid.core.datastore.test
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.library nowinandroid.android.lint nowinandroid.hilt
+module :core:designsystem android-library ns=com.google.samples.apps.nowinandroid.core.designsystem
+  plugins com.android.library com.diffplug.spotless io.github.takahirom.roborazzi nowinandroid.android.library nowinandroid.android.library.compose nowinandroid.android.library.jacoco nowinandroid.android.lint org.jetbrains.kotlin.plugin.compose
+module :core:domain android-library ns=com.google.samples.apps.nowinandroid.core.domain
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp nowinandroid.android.library nowinandroid.android.library.jacoco nowinandroid.android.lint
+module :core:model jvm
+  plugins com.diffplug.spotless nowinandroid.android.lint nowinandroid.jvm.library org.jetbrains.kotlin.jvm
+module :core:navigation android-library ns=com.google.samples.apps.nowinandroid.core.navigation
+  plugins com.android.library com.diffplug.spotless com.google.dagger.hilt.android com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.library nowinandroid.android.lint nowinandroid.hilt org.jetbrains.kotlin.plugin.compose org.jetbrains.kotlin.plugin.serialization
+module :core:network android-library ns=com.google.samples.apps.nowinandroid.core.network
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin kotlinx-serialization nowinandroid.android.library nowinandroid.android.library.jacoco nowinandroid.android.lint nowinandroid.hilt
+module :core:notifications android-library ns=com.google.samples.apps.nowinandroid.core.notifications
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.library nowinandroid.android.lint nowinandroid.hilt
+module :core:screenshot-testing android-library ns=com.google.samples.apps.nowinandroid.core.screenshottesting
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.library nowinandroid.android.library.compose nowinandroid.android.lint nowinandroid.hilt org.jetbrains.kotlin.plugin.compose
+module :core:testing android-library ns=com.google.samples.apps.nowinandroid.core.testing
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.library nowinandroid.android.lint nowinandroid.hilt
+module :core:ui android-library ns=com.google.samples.apps.nowinandroid.core.ui
+  plugins com.android.library com.diffplug.spotless nowinandroid.android.library nowinandroid.android.library.compose nowinandroid.android.library.jacoco nowinandroid.android.lint org.jetbrains.kotlin.plugin.compose
+module :feature:foryou:api android-library ns=com.google.samples.apps.nowinandroid.feature.foryou.api
+  plugins com.android.library com.diffplug.spotless nowinandroid.android.feature.api nowinandroid.android.library nowinandroid.android.lint org.jetbrains.kotlin.plugin.serialization
+module :feature:foryou:impl android-library ns=com.google.samples.apps.nowinandroid.feature.foryou.impl
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin io.github.takahirom.roborazzi nowinandroid.android.feature.impl nowinandroid.android.library nowinandroid.android.library.compose nowinandroid.android.lint nowinandroid.hilt org.jetbrains.kotlin.plugin.compose
+module :feature:interests:api android-library ns=com.google.samples.apps.nowinandroid.feature.interests.api
+  plugins com.android.library com.diffplug.spotless nowinandroid.android.feature.api nowinandroid.android.library nowinandroid.android.lint org.jetbrains.kotlin.plugin.serialization
+module :feature:interests:impl android-library ns=com.google.samples.apps.nowinandroid.feature.interests.impl
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.feature.impl nowinandroid.android.library nowinandroid.android.library.compose nowinandroid.android.library.jacoco nowinandroid.android.lint nowinandroid.hilt org.jetbrains.kotlin.plugin.compose
+module :feature:bookmarks:api android-library ns=com.google.samples.apps.nowinandroid.feature.bookmarks.api
+  plugins com.android.library com.diffplug.spotless nowinandroid.android.feature.api nowinandroid.android.library nowinandroid.android.lint org.jetbrains.kotlin.plugin.serialization
+module :feature:bookmarks:impl android-library ns=com.google.samples.apps.nowinandroid.feature.bookmarks.impl
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.feature.impl nowinandroid.android.library nowinandroid.android.library.compose nowinandroid.android.lint nowinandroid.hilt org.jetbrains.kotlin.plugin.compose
+module :feature:topic:api android-library ns=com.google.samples.apps.nowinandroid.feature.topic.api
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.feature.api nowinandroid.android.feature.impl nowinandroid.android.library nowinandroid.android.library.compose nowinandroid.android.lint nowinandroid.hilt org.jetbrains.kotlin.plugin.compose org.jetbrains.kotlin.plugin.serialization
+module :feature:topic:impl android-library ns=com.google.samples.apps.nowinandroid.feature.topic.impl
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.feature.impl nowinandroid.android.library nowinandroid.android.library.compose nowinandroid.android.library.jacoco nowinandroid.android.lint nowinandroid.hilt org.jetbrains.kotlin.plugin.compose
+module :feature:search:api android-library ns=com.google.samples.apps.nowinandroid.feature.search.api
+  plugins com.android.library com.diffplug.spotless nowinandroid.android.feature.api nowinandroid.android.library nowinandroid.android.lint org.jetbrains.kotlin.plugin.serialization
+module :feature:search:impl android-library ns=com.google.samples.apps.nowinandroid.feature.search.impl
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.feature.impl nowinandroid.android.library nowinandroid.android.library.compose nowinandroid.android.library.jacoco nowinandroid.android.lint nowinandroid.hilt org.jetbrains.kotlin.plugin.compose
+module :feature:settings:impl android-library ns=com.google.samples.apps.nowinandroid.feature.settings.impl
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.feature.impl nowinandroid.android.library nowinandroid.android.library.compose nowinandroid.android.library.jacoco nowinandroid.android.lint nowinandroid.hilt org.jetbrains.kotlin.plugin.compose
+module :lint jvm
+  plugins java-library nowinandroid.android.lint org.jetbrains.kotlin.jvm
+module :sync:work android-library ns=com.google.samples.apps.nowinandroid.sync
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.library nowinandroid.android.library.jacoco nowinandroid.android.lint nowinandroid.hilt
+module :sync:sync-test android-library ns=com.google.samples.apps.nowinandroid.core.sync.test
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.library nowinandroid.android.lint nowinandroid.hilt
+module :ui-test-hilt-manifest android-library ns=com.google.samples.apps.nowinandroid.uitesthiltmanifest
+  plugins com.android.library com.diffplug.spotless com.google.devtools.ksp dagger.hilt.android.plugin nowinandroid.android.library nowinandroid.android.lint nowinandroid.hilt
+module build-logic|: root
+  plugins 
+module build-logic|:convention jvm
+  plugins com.android.lint org.gradle.kotlin.kotlin-dsl
+convention nowinandroid.android.application.compose binary applied-by=2
+convention nowinandroid.android.application binary applied-by=2
+convention nowinandroid.android.application.jacoco binary applied-by=1
+convention nowinandroid.android.library.compose binary applied-by=11
+convention nowinandroid.android.library binary applied-by=28
+convention nowinandroid.android.feature.impl binary applied-by=7
+convention nowinandroid.android.feature.api binary applied-by=5
+convention nowinandroid.android.library.jacoco binary applied-by=12
+convention nowinandroid.android.test binary applied-by=1
+convention nowinandroid.hilt binary applied-by=23
+convention nowinandroid.android.room binary applied-by=1
+convention nowinandroid.android.application.firebase binary applied-by=1
+convention nowinandroid.android.application.flavors binary applied-by=1
+convention nowinandroid.android.lint binary applied-by=34
+convention nowinandroid.jvm.library binary applied-by=3
+convention nowinandroid.root binary applied-by=1
+:app -> :benchmarks [baselineProfile] module exact
+:app -> :core:analytics [implementation] module exact
+:app -> :core:common [implementation] module exact
+:app -> :core:data [implementation] module exact
+:app -> :core:data-test [androidTestImplementation] module exact
+:app -> :core:data-test [testImplementation] module exact
+:app -> :core:datastore-test [androidTestImplementation] module exact
+:app -> :core:datastore-test [testImplementation] module exact
+:app -> :core:designsystem [implementation] module exact
+:app -> :core:model [implementation] module exact
+:app -> :core:notifications [implementation] module exact
+:app -> :core:screenshot-testing [testDemoImplementation] module exact
+:app -> :core:testing [androidTestImplementation] module exact
+:app -> :core:testing [testDemoImplementation] module exact
+:app -> :core:ui [implementation] module exact
+:app -> :feature:bookmarks:api [implementation] module exact
+:app -> :feature:bookmarks:impl [implementation] module exact
+:app -> :feature:foryou:api [implementation] module exact
+:app -> :feature:foryou:impl [implementation] module exact
+:app -> :feature:interests:api [implementation] module exact
+:app -> :feature:interests:impl [implementation] module exact
+:app -> :feature:search:api [implementation] module exact
+:app -> :feature:search:impl [implementation] module exact
+:app -> :feature:settings:impl [implementation] module exact
+:app -> :feature:topic:api [implementation] module exact
+:app -> :feature:topic:impl [implementation] module exact
+:app -> :sync:sync-test [testImplementation] module exact
+:app -> :sync:work [implementation] module exact
+:app -> :ui-test-hilt-manifest [debugImplementation] module exact
+:app -> androidx.activity:activity-compose [implementation] library exact
+:app -> androidx.compose.material3.adaptive:adaptive [implementation] library exact
+:app -> androidx.compose.material3.adaptive:adaptive-layout [implementation] library exact
+:app -> androidx.compose.material3.adaptive:adaptive-navigation [implementation] library exact
+:app -> androidx.compose.material3.adaptive:adaptive-navigation3 [implementation] library exact
+:app -> androidx.compose.material3:material3 [implementation] library exact
+:app -> androidx.compose.material3:material3-window-size-class [implementation] library exact
+:app -> androidx.compose.runtime:runtime-tracing [implementation] library exact
+:app -> androidx.compose.ui:ui-test-junit4 [androidTestImplementation] library exact
+:app -> androidx.compose.ui:ui-test-manifest [debugImplementation] library exact
+:app -> androidx.compose.ui:ui-tooling [debugImplementation] library exact via convention:nowinandroid.android.application.compose
+:app -> androidx.compose.ui:ui-tooling-preview [implementation] library exact via convention:nowinandroid.android.application.compose
+:app -> androidx.compose:compose-bom-alpha [androidTestImplementation] library exact via convention:nowinandroid.android.application.compose
+:app -> androidx.compose:compose-bom-alpha [implementation] library exact via convention:nowinandroid.android.application.compose
+:app -> androidx.core:core-ktx [implementation] library exact
+:app -> androidx.core:core-splashscreen [implementation] library exact
+:app -> androidx.lifecycle:lifecycle-runtime-compose [implementation] library exact
+:app -> androidx.lifecycle:lifecycle-viewmodel-navigation3 [implementation] library exact
+:app -> androidx.navigation3:navigation3-ui [implementation] library exact
+:app -> androidx.navigation:navigation-testing [testDemoImplementation] library exact
+:app -> androidx.profileinstaller:profileinstaller [implementation] library exact
+:app -> androidx.test.espresso:espresso-core [androidTestImplementation] library exact
+:app -> androidx.tracing:tracing-ktx [implementation] library exact
+:app -> androidx.window:window-core [implementation] library exact
+:app -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.application
+:app -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.hilt
+:app -> com.google.dagger:hilt-android-testing [androidTestImplementation] library exact
+:app -> com.google.dagger:hilt-android-testing [testImplementation] library exact
+:app -> com.google.dagger:hilt-compiler [kspTest] library exact
+:app -> com.google.dagger:hilt-compiler [ksp] library exact
+:app -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.hilt
+:app -> com.google.firebase:firebase-analytics [implementation] library exact via convention:nowinandroid.android.application.firebase
+:app -> com.google.firebase:firebase-bom [implementation] library exact via convention:nowinandroid.android.application.firebase
+:app -> com.google.firebase:firebase-crashlytics [implementation] library exact via convention:nowinandroid.android.application.firebase
+:app -> com.google.firebase:firebase-perf [implementation] library exact via convention:nowinandroid.android.application.firebase
+:app -> io.coil-kt:coil [implementation] library exact
+:app -> io.github.takahirom.roborazzi:roborazzi [testDemoImplementation] library exact
+:app -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.hilt
+:app -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact
+:app -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact
+:app -> org.jetbrains.kotlinx:kotlinx-coroutines-guava [implementation] library exact
+:app -> org.jetbrains.kotlinx:kotlinx-serialization-json [implementation] library exact
+:app -> org.robolectric:robolectric [testDemoImplementation] library exact
+:app-nia-catalog -> :core:designsystem [implementation] module exact
+:app-nia-catalog -> :core:ui [implementation] module exact
+:app-nia-catalog -> androidx.activity:activity-compose [implementation] library exact
+:app-nia-catalog -> androidx.compose.ui:ui-tooling [debugImplementation] library exact via convention:nowinandroid.android.application.compose
+:app-nia-catalog -> androidx.compose.ui:ui-tooling-preview [implementation] library exact via convention:nowinandroid.android.application.compose
+:app-nia-catalog -> androidx.compose:compose-bom-alpha [androidTestImplementation] library exact via convention:nowinandroid.android.application.compose
+:app-nia-catalog -> androidx.compose:compose-bom-alpha [implementation] library exact via convention:nowinandroid.android.application.compose
+:app-nia-catalog -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.application
+:benchmarks -> androidx.benchmark:benchmark-macro-junit4 [implementation] library exact
+:benchmarks -> androidx.test.espresso:espresso-core [implementation] library exact
+:benchmarks -> androidx.test.ext:junit-ktx [implementation] library exact
+:benchmarks -> androidx.test.uiautomator:uiautomator [implementation] library exact
+:benchmarks -> androidx.test:core [implementation] library exact
+:benchmarks -> androidx.test:rules [implementation] library exact
+:benchmarks -> androidx.test:runner [implementation] library exact
+:benchmarks -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.test
+:core:analytics -> androidx.compose.runtime:runtime [implementation] library exact
+:core:analytics -> androidx.compose.ui:ui-tooling [debugImplementation] library exact via convention:nowinandroid.android.library.compose
+:core:analytics -> androidx.compose.ui:ui-tooling-preview [implementation] library exact via convention:nowinandroid.android.library.compose
+:core:analytics -> androidx.compose:compose-bom-alpha [androidTestImplementation] library exact via convention:nowinandroid.android.library.compose
+:core:analytics -> androidx.compose:compose-bom-alpha [implementation] library exact via convention:nowinandroid.android.library.compose
+:core:analytics -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:core:analytics -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:core:analytics -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.hilt
+:core:analytics -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.hilt
+:core:analytics -> com.google.firebase:firebase-analytics [prodImplementation] library exact
+:core:analytics -> com.google.firebase:firebase-bom [prodImplementation] library exact
+:core:analytics -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:core:analytics -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.hilt
+:core:analytics -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:core:analytics -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+:core:common -> app.cash.turbine:turbine [testImplementation] library exact
+:core:common -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.hilt
+:core:common -> com.google.dagger:hilt-core [implementation] library exact via convention:nowinandroid.hilt
+:core:common -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.hilt
+:core:common -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.jvm.library
+:core:common -> org.jetbrains.kotlinx:kotlinx-coroutines-core [implementation] library exact
+:core:common -> org.jetbrains.kotlinx:kotlinx-coroutines-test [testImplementation] library exact
+:core:data -> :core:analytics [implementation] module exact
+:core:data -> :core:common [api] module exact
+:core:data -> :core:database [api] module exact
+:core:data -> :core:datastore [api] module exact
+:core:data -> :core:datastore-test [testImplementation] module exact
+:core:data -> :core:network [api] module exact
+:core:data -> :core:notifications [implementation] module exact
+:core:data -> :core:testing [testImplementation] module exact
+:core:data -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:core:data -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:core:data -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.hilt
+:core:data -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.hilt
+:core:data -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:core:data -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.hilt
+:core:data -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:core:data -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+:core:data -> org.jetbrains.kotlinx:kotlinx-coroutines-test [testImplementation] library exact
+:core:data -> org.jetbrains.kotlinx:kotlinx-serialization-json [testImplementation] library exact
+:core:data-test -> :core:data [api] module exact
+:core:data-test -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:core:data-test -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:core:data-test -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.hilt
+:core:data-test -> com.google.dagger:hilt-android-testing [implementation] library exact
+:core:data-test -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.hilt
+:core:data-test -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:core:data-test -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.hilt
+:core:data-test -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:core:data-test -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+:core:database -> :core:model [api] module exact
+:core:database -> androidx.room:room-compiler [ksp] library exact via convention:nowinandroid.android.room
+:core:database -> androidx.room:room-ktx [implementation] library exact via convention:nowinandroid.android.room
+:core:database -> androidx.room:room-runtime [implementation] library exact via convention:nowinandroid.android.room
+:core:database -> androidx.test:core [androidTestImplementation] library exact
+:core:database -> androidx.test:runner [androidTestImplementation] library exact
+:core:database -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:core:database -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:core:database -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.hilt
+:core:database -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.hilt
+:core:database -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:core:database -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.hilt
+:core:database -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:core:database -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+:core:database -> org.jetbrains.kotlinx:kotlinx-coroutines-test [androidTestImplementation] library exact
+:core:database -> org.jetbrains.kotlinx:kotlinx-datetime [implementation] library exact
+:core:datastore -> :core:common [implementation] module exact
+:core:datastore -> :core:datastore-proto [api] module exact
+:core:datastore -> :core:datastore-test [testImplementation] module exact
+:core:datastore -> :core:model [api] module exact
+:core:datastore -> androidx.datastore:datastore [api] library exact
+:core:datastore -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:core:datastore -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:core:datastore -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.hilt
+:core:datastore -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.hilt
+:core:datastore -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:core:datastore -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.hilt
+:core:datastore -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:core:datastore -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+:core:datastore -> org.jetbrains.kotlinx:kotlinx-coroutines-test [testImplementation] library exact
+:core:datastore-proto -> com.google.protobuf:protobuf-kotlin-lite [api] library exact
+:core:datastore-proto -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.jvm.library
+:core:datastore-test -> :core:common [implementation] module exact
+:core:datastore-test -> :core:datastore [implementation] module exact
+:core:datastore-test -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:core:datastore-test -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:core:datastore-test -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.hilt
+:core:datastore-test -> com.google.dagger:hilt-android-testing [implementation] library exact
+:core:datastore-test -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.hilt
+:core:datastore-test -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:core:datastore-test -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.hilt
+:core:datastore-test -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:core:datastore-test -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+:core:designsystem -> :core:screenshot-testing [testImplementation] module exact
+:core:designsystem -> :lint [lintPublish] module exact
+:core:designsystem -> androidx.compose.foundation:foundation [api] library exact
+:core:designsystem -> androidx.compose.foundation:foundation-layout [api] library exact
+:core:designsystem -> androidx.compose.material3.adaptive:adaptive [api] library exact
+:core:designsystem -> androidx.compose.material3:material3 [api] library exact
+:core:designsystem -> androidx.compose.material3:material3-adaptive-navigation-suite [api] library exact
+:core:designsystem -> androidx.compose.material:material-icons-extended [api] library exact
+:core:designsystem -> androidx.compose.runtime:runtime [api] library exact
+:core:designsystem -> androidx.compose.ui:ui-test-junit4 [testImplementation] library exact
+:core:designsystem -> androidx.compose.ui:ui-test-manifest [testImplementation] library exact
+:core:designsystem -> androidx.compose.ui:ui-tooling [debugImplementation] library exact via convention:nowinandroid.android.library.compose
+:core:designsystem -> androidx.compose.ui:ui-tooling-preview [implementation] library exact via convention:nowinandroid.android.library.compose
+:core:designsystem -> androidx.compose.ui:ui-util [api] library exact
+:core:designsystem -> androidx.compose:compose-bom-alpha [androidTestImplementation] library exact via convention:nowinandroid.android.library.compose
+:core:designsystem -> androidx.compose:compose-bom-alpha [implementation] library exact via convention:nowinandroid.android.library.compose
+:core:designsystem -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:core:designsystem -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:core:designsystem -> com.google.dagger:hilt-android-testing [testImplementation] library exact
+:core:designsystem -> io.coil-kt:coil-compose [implementation] library exact
+:core:designsystem -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:core:designsystem -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:core:designsystem -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+:core:designsystem -> org.robolectric:robolectric [testImplementation] library exact
+:core:domain -> :core:data [api] module exact
+:core:domain -> :core:model [api] module exact
+:core:domain -> :core:testing [testImplementation] module exact
+:core:domain -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:core:domain -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:core:domain -> javax.inject:javax.inject [implementation] library exact
+:core:domain -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:core:domain -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:core:domain -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+:core:model -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.jvm.library
+:core:model -> org.jetbrains.kotlinx:kotlinx-datetime [api] library exact
+:core:navigation -> androidx.compose.ui:ui-test-junit4 [androidTestImplementation] library exact
+:core:navigation -> androidx.compose.ui:ui-test-manifest [androidTestImplementation] library exact
+:core:navigation -> androidx.lifecycle:lifecycle-viewmodel-navigation3 [implementation] library exact
+:core:navigation -> androidx.lifecycle:lifecycle-viewmodel-testing [androidTestImplementation] library exact
+:core:navigation -> androidx.navigation3:navigation3-runtime [api] library exact
+:core:navigation -> androidx.savedstate:savedstate-compose [implementation] library exact
+:core:navigation -> androidx.test.ext:junit-ktx [androidTestImplementation] library exact
+:core:navigation -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:core:navigation -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:core:navigation -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.hilt
+:core:navigation -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.hilt
+:core:navigation -> com.google.truth:truth [androidTestImplementation] library exact
+:core:navigation -> com.google.truth:truth [testImplementation] library exact
+:core:navigation -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:core:navigation -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.hilt
+:core:navigation -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:core:navigation -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+:core:network -> :core:common [api] module exact
+:core:network -> :core:model [api] module exact
+:core:network -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:core:network -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:core:network -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.hilt
+:core:network -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.hilt
+:core:network -> com.squareup.okhttp3:logging-interceptor [implementation] library exact
+:core:network -> com.squareup.retrofit2:converter-kotlinx-serialization [implementation] library exact
+:core:network -> com.squareup.retrofit2:retrofit [implementation] library exact
+:core:network -> io.coil-kt:coil [implementation] library exact
+:core:network -> io.coil-kt:coil-svg [implementation] library exact
+:core:network -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:core:network -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.hilt
+:core:network -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:core:network -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+:core:network -> org.jetbrains.kotlinx:kotlinx-coroutines-test [testImplementation] library exact
+:core:network -> org.jetbrains.kotlinx:kotlinx-datetime [api] library exact
+:core:network -> org.jetbrains.kotlinx:kotlinx-serialization-json [implementation] library exact
+:core:notifications -> :core:common [implementation] module exact
+:core:notifications -> :core:model [api] module exact
+:core:notifications -> androidx.compose:compose-bom-alpha [compileOnly] library exact
+:core:notifications -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:core:notifications -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:core:notifications -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.hilt
+:core:notifications -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.hilt
+:core:notifications -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:core:notifications -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.hilt
+:core:notifications -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:core:notifications -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+:core:screenshot-testing -> :core:designsystem [implementation] module exact
+:core:screenshot-testing -> androidx.activity:activity-compose [implementation] library exact
+:core:screenshot-testing -> androidx.compose.ui:ui-test-junit4 [api] library exact via bundle:libs.bundles.androidx.compose.ui.test
+:core:screenshot-testing -> androidx.compose.ui:ui-test-junit4 [implementation] library exact
+:core:screenshot-testing -> androidx.compose.ui:ui-test-manifest [api] library exact via bundle:libs.bundles.androidx.compose.ui.test
+:core:screenshot-testing -> androidx.compose.ui:ui-tooling [debugImplementation] library exact via convention:nowinandroid.android.library.compose
+:core:screenshot-testing -> androidx.compose.ui:ui-tooling-preview [implementation] library exact via convention:nowinandroid.android.library.compose
+:core:screenshot-testing -> androidx.compose:compose-bom-alpha [androidTestImplementation] library exact via convention:nowinandroid.android.library.compose
+:core:screenshot-testing -> androidx.compose:compose-bom-alpha [implementation] library exact via convention:nowinandroid.android.library.compose
+:core:screenshot-testing -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:core:screenshot-testing -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:core:screenshot-testing -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.hilt
+:core:screenshot-testing -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.hilt
+:core:screenshot-testing -> io.github.takahirom.roborazzi:roborazzi [api] library exact
+:core:screenshot-testing -> io.github.takahirom.roborazzi:roborazzi-accessibility-check [api] library exact
+:core:screenshot-testing -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:core:screenshot-testing -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.hilt
+:core:screenshot-testing -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:core:screenshot-testing -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+:core:screenshot-testing -> org.robolectric:robolectric [implementation] library exact
+:core:testing -> :core:analytics [api] module exact
+:core:testing -> :core:common [api] module exact
+:core:testing -> :core:data [api] module exact
+:core:testing -> :core:model [api] module exact
+:core:testing -> :core:notifications [api] module exact
+:core:testing -> androidx.test:rules [implementation] library exact
+:core:testing -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:core:testing -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:core:testing -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.hilt
+:core:testing -> com.google.dagger:hilt-android-testing [implementation] library exact
+:core:testing -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.hilt
+:core:testing -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:core:testing -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.hilt
+:core:testing -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:core:testing -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+:core:testing -> org.jetbrains.kotlinx:kotlinx-coroutines-test [api] library exact
+:core:testing -> org.jetbrains.kotlinx:kotlinx-datetime [implementation] library exact
+:core:ui -> :core:analytics [api] module exact
+:core:ui -> :core:designsystem [api] module exact
+:core:ui -> :core:model [api] module exact
+:core:ui -> :core:testing [androidTestImplementation] module exact
+:core:ui -> androidx.browser:browser [implementation] library exact
+:core:ui -> androidx.compose.ui:ui-test-junit4 [androidTestImplementation] library exact via bundle:libs.bundles.androidx.compose.ui.test
+:core:ui -> androidx.compose.ui:ui-test-manifest [androidTestImplementation] library exact via bundle:libs.bundles.androidx.compose.ui.test
+:core:ui -> androidx.compose.ui:ui-tooling [debugImplementation] library exact via convention:nowinandroid.android.library.compose
+:core:ui -> androidx.compose.ui:ui-tooling-preview [implementation] library exact via convention:nowinandroid.android.library.compose
+:core:ui -> androidx.compose:compose-bom-alpha [androidTestImplementation] library exact via convention:nowinandroid.android.library.compose
+:core:ui -> androidx.compose:compose-bom-alpha [implementation] library exact via convention:nowinandroid.android.library.compose
+:core:ui -> androidx.metrics:metrics-performance [api] library exact
+:core:ui -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:core:ui -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:core:ui -> io.coil-kt:coil [implementation] library exact
+:core:ui -> io.coil-kt:coil-compose [implementation] library exact
+:core:ui -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:core:ui -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:core:ui -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+:feature:bookmarks:api -> :core:navigation [api] module exact via convention:nowinandroid.android.feature.api
+:feature:bookmarks:api -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:bookmarks:api -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:bookmarks:api -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:bookmarks:api -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:bookmarks:api -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:bookmarks:impl -> :core:data [implementation] module exact
+:feature:bookmarks:impl -> :core:designsystem [implementation] module exact via convention:nowinandroid.android.feature.impl
+:feature:bookmarks:impl -> :core:testing [androidTestImplementation] module exact
+:feature:bookmarks:impl -> :core:testing [testImplementation] module exact
+:feature:bookmarks:impl -> :core:ui [implementation] module exact via convention:nowinandroid.android.feature.impl
+:feature:bookmarks:impl -> :feature:bookmarks:api [implementation] module exact
+:feature:bookmarks:impl -> :feature:topic:api [implementation] module exact
+:feature:bookmarks:impl -> androidx.compose.ui:ui-test-junit4 [androidTestImplementation] library exact via bundle:libs.bundles.androidx.compose.ui.test
+:feature:bookmarks:impl -> androidx.compose.ui:ui-test-manifest [androidTestImplementation] library exact via bundle:libs.bundles.androidx.compose.ui.test
+:feature:bookmarks:impl -> androidx.compose.ui:ui-tooling [debugImplementation] library exact via convention:nowinandroid.android.library.compose
+:feature:bookmarks:impl -> androidx.compose.ui:ui-tooling-preview [implementation] library exact via convention:nowinandroid.android.library.compose
+:feature:bookmarks:impl -> androidx.compose:compose-bom-alpha [androidTestImplementation] library exact via convention:nowinandroid.android.library.compose
+:feature:bookmarks:impl -> androidx.compose:compose-bom-alpha [implementation] library exact via convention:nowinandroid.android.library.compose
+:feature:bookmarks:impl -> androidx.hilt:hilt-lifecycle-viewmodel-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:bookmarks:impl -> androidx.lifecycle:lifecycle-runtime-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:bookmarks:impl -> androidx.lifecycle:lifecycle-runtime-testing [androidTestImplementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:bookmarks:impl -> androidx.lifecycle:lifecycle-viewmodel-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:bookmarks:impl -> androidx.navigation3:navigation3-runtime [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:bookmarks:impl -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:bookmarks:impl -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:bookmarks:impl -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:bookmarks:impl -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:bookmarks:impl -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:bookmarks:impl -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:bookmarks:impl -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:bookmarks:impl -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:bookmarks:impl -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:foryou:api -> :core:navigation [api] module exact
+:feature:foryou:api -> :core:navigation [api] module exact via convention:nowinandroid.android.feature.api
+:feature:foryou:api -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:foryou:api -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:foryou:api -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:foryou:api -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:foryou:api -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:foryou:impl -> :core:designsystem [implementation] module exact via convention:nowinandroid.android.feature.impl
+:feature:foryou:impl -> :core:domain [implementation] module exact
+:feature:foryou:impl -> :core:notifications [implementation] module exact
+:feature:foryou:impl -> :core:screenshot-testing [testDemoImplementation] module exact
+:feature:foryou:impl -> :core:testing [androidTestImplementation] module exact
+:feature:foryou:impl -> :core:testing [testImplementation] module exact
+:feature:foryou:impl -> :core:ui [implementation] module exact via convention:nowinandroid.android.feature.impl
+:feature:foryou:impl -> :feature:foryou:api [implementation] module exact
+:feature:foryou:impl -> :feature:topic:api [implementation] module exact
+:feature:foryou:impl -> androidx.activity:activity-compose [implementation] library exact
+:feature:foryou:impl -> androidx.compose.ui:ui-test-junit4 [androidTestImplementation] library exact via bundle:libs.bundles.androidx.compose.ui.test
+:feature:foryou:impl -> androidx.compose.ui:ui-test-manifest [androidTestImplementation] library exact via bundle:libs.bundles.androidx.compose.ui.test
+:feature:foryou:impl -> androidx.compose.ui:ui-tooling [debugImplementation] library exact via convention:nowinandroid.android.library.compose
+:feature:foryou:impl -> androidx.compose.ui:ui-tooling-preview [implementation] library exact via convention:nowinandroid.android.library.compose
+:feature:foryou:impl -> androidx.compose:compose-bom-alpha [androidTestImplementation] library exact via convention:nowinandroid.android.library.compose
+:feature:foryou:impl -> androidx.compose:compose-bom-alpha [implementation] library exact via convention:nowinandroid.android.library.compose
+:feature:foryou:impl -> androidx.hilt:hilt-lifecycle-viewmodel-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:foryou:impl -> androidx.lifecycle:lifecycle-runtime-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:foryou:impl -> androidx.lifecycle:lifecycle-runtime-testing [androidTestImplementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:foryou:impl -> androidx.lifecycle:lifecycle-viewmodel-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:foryou:impl -> androidx.navigation3:navigation3-runtime [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:foryou:impl -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:foryou:impl -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:foryou:impl -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:foryou:impl -> com.google.accompanist:accompanist-permissions [implementation] library exact
+:feature:foryou:impl -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:foryou:impl -> com.google.dagger:hilt-android-testing [testImplementation] library exact
+:feature:foryou:impl -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:foryou:impl -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:foryou:impl -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:foryou:impl -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:foryou:impl -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:foryou:impl -> org.robolectric:robolectric [testImplementation] library exact
+:feature:interests:api -> :core:navigation [api] module exact via convention:nowinandroid.android.feature.api
+:feature:interests:api -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:interests:api -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:interests:api -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:interests:api -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:interests:api -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:interests:impl -> :core:data-test [testImplementation] module exact
+:feature:interests:impl -> :core:designsystem [implementation] module exact via convention:nowinandroid.android.feature.impl
+:feature:interests:impl -> :core:domain [implementation] module exact
+:feature:interests:impl -> :core:testing [androidTestImplementation] module exact
+:feature:interests:impl -> :core:testing [testImplementation] module exact
+:feature:interests:impl -> :core:ui [implementation] module exact via convention:nowinandroid.android.feature.impl
+:feature:interests:impl -> :feature:interests:api [implementation] module exact
+:feature:interests:impl -> :feature:topic:api [implementation] module exact
+:feature:interests:impl -> :feature:topic:impl [testImplementation] module exact
+:feature:interests:impl -> :ui-test-hilt-manifest [testImplementation] module exact
+:feature:interests:impl -> androidx.compose.material3.adaptive:adaptive [implementation] library exact
+:feature:interests:impl -> androidx.compose.material3.adaptive:adaptive-layout [implementation] library exact
+:feature:interests:impl -> androidx.compose.material3.adaptive:adaptive-navigation [implementation] library exact
+:feature:interests:impl -> androidx.compose.material3.adaptive:adaptive-navigation3 [implementation] library exact
+:feature:interests:impl -> androidx.compose.material3:material3 [implementation] library exact
+:feature:interests:impl -> androidx.compose.ui:ui-test-junit4 [androidTestImplementation] library exact via bundle:libs.bundles.androidx.compose.ui.test
+:feature:interests:impl -> androidx.compose.ui:ui-test-junit4 [testImplementation] library exact
+:feature:interests:impl -> androidx.compose.ui:ui-test-manifest [androidTestImplementation] library exact via bundle:libs.bundles.androidx.compose.ui.test
+:feature:interests:impl -> androidx.compose.ui:ui-tooling [debugImplementation] library exact via convention:nowinandroid.android.library.compose
+:feature:interests:impl -> androidx.compose.ui:ui-tooling-preview [implementation] library exact via convention:nowinandroid.android.library.compose
+:feature:interests:impl -> androidx.compose:compose-bom-alpha [androidTestImplementation] library exact via convention:nowinandroid.android.library.compose
+:feature:interests:impl -> androidx.compose:compose-bom-alpha [implementation] library exact via convention:nowinandroid.android.library.compose
+:feature:interests:impl -> androidx.hilt:hilt-lifecycle-viewmodel-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:interests:impl -> androidx.lifecycle:lifecycle-runtime-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:interests:impl -> androidx.lifecycle:lifecycle-runtime-testing [androidTestImplementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:interests:impl -> androidx.lifecycle:lifecycle-viewmodel-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:interests:impl -> androidx.navigation3:navigation3-runtime [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:interests:impl -> androidx.navigation:navigation-testing [testImplementation] library exact
+:feature:interests:impl -> androidx.test.espresso:espresso-core [testImplementation] library exact
+:feature:interests:impl -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:interests:impl -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:interests:impl -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:interests:impl -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:interests:impl -> com.google.dagger:hilt-android-testing [testImplementation] library exact
+:feature:interests:impl -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:interests:impl -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:interests:impl -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:interests:impl -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:interests:impl -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:interests:impl -> org.robolectric:robolectric [testImplementation] library exact
+:feature:search:api -> :core:domain [implementation] module exact
+:feature:search:api -> :core:navigation [api] module exact via convention:nowinandroid.android.feature.api
+:feature:search:api -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:search:api -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:search:api -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:search:api -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:search:api -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:search:impl -> :core:designsystem [implementation] module exact via convention:nowinandroid.android.feature.impl
+:feature:search:impl -> :core:domain [implementation] module exact
+:feature:search:impl -> :core:testing [androidTestImplementation] module exact
+:feature:search:impl -> :core:testing [testImplementation] module exact
+:feature:search:impl -> :core:ui [implementation] module exact via convention:nowinandroid.android.feature.impl
+:feature:search:impl -> :feature:interests:api [implementation] module exact
+:feature:search:impl -> :feature:search:api [implementation] module exact
+:feature:search:impl -> :feature:topic:api [implementation] module exact
+:feature:search:impl -> androidx.compose.ui:ui-test-junit4 [androidTestImplementation] library exact via bundle:libs.bundles.androidx.compose.ui.test
+:feature:search:impl -> androidx.compose.ui:ui-test-manifest [androidTestImplementation] library exact via bundle:libs.bundles.androidx.compose.ui.test
+:feature:search:impl -> androidx.compose.ui:ui-tooling [debugImplementation] library exact via convention:nowinandroid.android.library.compose
+:feature:search:impl -> androidx.compose.ui:ui-tooling-preview [implementation] library exact via convention:nowinandroid.android.library.compose
+:feature:search:impl -> androidx.compose:compose-bom-alpha [androidTestImplementation] library exact via convention:nowinandroid.android.library.compose
+:feature:search:impl -> androidx.compose:compose-bom-alpha [implementation] library exact via convention:nowinandroid.android.library.compose
+:feature:search:impl -> androidx.hilt:hilt-lifecycle-viewmodel-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:search:impl -> androidx.lifecycle:lifecycle-runtime-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:search:impl -> androidx.lifecycle:lifecycle-runtime-testing [androidTestImplementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:search:impl -> androidx.lifecycle:lifecycle-viewmodel-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:search:impl -> androidx.navigation3:navigation3-runtime [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:search:impl -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:search:impl -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:search:impl -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:search:impl -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:search:impl -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:search:impl -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:search:impl -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:search:impl -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:search:impl -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:settings:impl -> :core:data [implementation] module exact
+:feature:settings:impl -> :core:designsystem [implementation] module exact via convention:nowinandroid.android.feature.impl
+:feature:settings:impl -> :core:testing [testImplementation] module exact
+:feature:settings:impl -> :core:ui [implementation] module exact via convention:nowinandroid.android.feature.impl
+:feature:settings:impl -> androidx.appcompat:appcompat [implementation] library exact
+:feature:settings:impl -> androidx.compose.ui:ui-test-junit4 [androidTestImplementation] library exact via bundle:libs.bundles.androidx.compose.ui.test
+:feature:settings:impl -> androidx.compose.ui:ui-test-manifest [androidTestImplementation] library exact via bundle:libs.bundles.androidx.compose.ui.test
+:feature:settings:impl -> androidx.compose.ui:ui-tooling [debugImplementation] library exact via convention:nowinandroid.android.library.compose
+:feature:settings:impl -> androidx.compose.ui:ui-tooling-preview [implementation] library exact via convention:nowinandroid.android.library.compose
+:feature:settings:impl -> androidx.compose:compose-bom-alpha [androidTestImplementation] library exact via convention:nowinandroid.android.library.compose
+:feature:settings:impl -> androidx.compose:compose-bom-alpha [implementation] library exact via convention:nowinandroid.android.library.compose
+:feature:settings:impl -> androidx.hilt:hilt-lifecycle-viewmodel-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:settings:impl -> androidx.lifecycle:lifecycle-runtime-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:settings:impl -> androidx.lifecycle:lifecycle-runtime-testing [androidTestImplementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:settings:impl -> androidx.lifecycle:lifecycle-viewmodel-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:settings:impl -> androidx.navigation3:navigation3-runtime [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:settings:impl -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:settings:impl -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:settings:impl -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:settings:impl -> com.google.android.gms:play-services-oss-licenses [implementation] library exact
+:feature:settings:impl -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:settings:impl -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:settings:impl -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:settings:impl -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:settings:impl -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:settings:impl -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:topic:api -> :core:designsystem [implementation] module exact via convention:nowinandroid.android.feature.impl
+:feature:topic:api -> :core:navigation [api] module exact via convention:nowinandroid.android.feature.api
+:feature:topic:api -> :core:ui [implementation] module exact via convention:nowinandroid.android.feature.impl
+:feature:topic:api -> androidx.compose.ui:ui-tooling [debugImplementation] library exact via convention:nowinandroid.android.library.compose
+:feature:topic:api -> androidx.compose.ui:ui-tooling-preview [implementation] library exact via convention:nowinandroid.android.library.compose
+:feature:topic:api -> androidx.compose:compose-bom-alpha [androidTestImplementation] library exact via convention:nowinandroid.android.library.compose
+:feature:topic:api -> androidx.compose:compose-bom-alpha [implementation] library exact via convention:nowinandroid.android.library.compose
+:feature:topic:api -> androidx.hilt:hilt-lifecycle-viewmodel-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:topic:api -> androidx.lifecycle:lifecycle-runtime-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:topic:api -> androidx.lifecycle:lifecycle-runtime-testing [androidTestImplementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:topic:api -> androidx.lifecycle:lifecycle-viewmodel-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:topic:api -> androidx.navigation3:navigation3-runtime [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:topic:api -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:topic:api -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:topic:api -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:topic:api -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:topic:api -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:topic:api -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:topic:api -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:topic:api -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:topic:api -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.feature.api>convention:nowinandroid.android.library
+:feature:topic:impl -> :core:data [implementation] module exact
+:feature:topic:impl -> :core:designsystem [implementation] module exact via convention:nowinandroid.android.feature.impl
+:feature:topic:impl -> :core:testing [androidTestImplementation] module exact
+:feature:topic:impl -> :core:testing [testImplementation] module exact
+:feature:topic:impl -> :core:ui [implementation] module exact via convention:nowinandroid.android.feature.impl
+:feature:topic:impl -> :feature:topic:api [implementation] module exact
+:feature:topic:impl -> androidx.compose.material3.adaptive:adaptive-navigation3 [implementation] library exact
+:feature:topic:impl -> androidx.compose.ui:ui-test-junit4 [androidTestImplementation] library exact via bundle:libs.bundles.androidx.compose.ui.test
+:feature:topic:impl -> androidx.compose.ui:ui-test-manifest [androidTestImplementation] library exact via bundle:libs.bundles.androidx.compose.ui.test
+:feature:topic:impl -> androidx.compose.ui:ui-tooling [debugImplementation] library exact via convention:nowinandroid.android.library.compose
+:feature:topic:impl -> androidx.compose.ui:ui-tooling-preview [implementation] library exact via convention:nowinandroid.android.library.compose
+:feature:topic:impl -> androidx.compose:compose-bom-alpha [androidTestImplementation] library exact via convention:nowinandroid.android.library.compose
+:feature:topic:impl -> androidx.compose:compose-bom-alpha [implementation] library exact via convention:nowinandroid.android.library.compose
+:feature:topic:impl -> androidx.hilt:hilt-lifecycle-viewmodel-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:topic:impl -> androidx.lifecycle:lifecycle-runtime-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:topic:impl -> androidx.lifecycle:lifecycle-runtime-testing [androidTestImplementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:topic:impl -> androidx.lifecycle:lifecycle-viewmodel-compose [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:topic:impl -> androidx.navigation3:navigation3-runtime [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:topic:impl -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.impl
+:feature:topic:impl -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:topic:impl -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:topic:impl -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:topic:impl -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:topic:impl -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:topic:impl -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.hilt
+:feature:topic:impl -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:topic:impl -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.feature.impl>convention:nowinandroid.android.library
+:feature:topic:impl -> org.robolectric:robolectric [testImplementation] library exact
+:lint -> com.android.tools.lint:lint-api [compileOnly] library exact
+:lint -> com.android.tools.lint:lint-checks [testImplementation] library exact
+:lint -> com.android.tools.lint:lint-tests [testImplementation] library exact
+:lint -> org.jetbrains.kotlin:kotlin-stdlib-jdk8 [compileOnly] library exact
+:lint -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact
+:sync:sync-test -> :core:data [implementation] module exact
+:sync:sync-test -> :sync:work [implementation] module exact
+:sync:sync-test -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:sync:sync-test -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:sync:sync-test -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.hilt
+:sync:sync-test -> com.google.dagger:hilt-android-testing [implementation] library exact
+:sync:sync-test -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.hilt
+:sync:sync-test -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:sync:sync-test -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.hilt
+:sync:sync-test -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:sync:sync-test -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+:sync:work -> :core:analytics [implementation] module exact
+:sync:work -> :core:data [implementation] module exact
+:sync:work -> :core:notifications [implementation] module exact
+:sync:work -> :core:testing [androidTestImplementation] module exact
+:sync:work -> androidx.hilt:hilt-compiler [ksp] library exact
+:sync:work -> androidx.hilt:hilt-work [implementation] library exact
+:sync:work -> androidx.tracing:tracing-ktx [implementation] library exact
+:sync:work -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:sync:work -> androidx.work:work-runtime-ktx [implementation] library exact
+:sync:work -> androidx.work:work-testing [androidTestImplementation] library exact
+:sync:work -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:sync:work -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.hilt
+:sync:work -> com.google.dagger:hilt-android-testing [androidTestImplementation] library exact
+:sync:work -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.hilt
+:sync:work -> com.google.firebase:firebase-bom [prodImplementation] library exact
+:sync:work -> com.google.firebase:firebase-messaging [prodImplementation] library exact
+:sync:work -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:sync:work -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.hilt
+:sync:work -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:sync:work -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+:sync:work -> org.jetbrains.kotlinx:kotlinx-coroutines-guava [androidTestImplementation] library exact
+:ui-test-hilt-manifest -> androidx.tracing:tracing-ktx [implementation] library exact via convention:nowinandroid.android.library
+:ui-test-hilt-manifest -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact via convention:nowinandroid.android.library
+:ui-test-hilt-manifest -> com.google.dagger:hilt-android [implementation] library exact via convention:nowinandroid.hilt
+:ui-test-hilt-manifest -> com.google.dagger:hilt-compiler [ksp] library exact via convention:nowinandroid.hilt
+:ui-test-hilt-manifest -> junit:junit [testImplementation] library exact via convention:nowinandroid.android.library
+:ui-test-hilt-manifest -> org.jetbrains.kotlin:kotlin-metadata-jvm [ksp] library exact via convention:nowinandroid.hilt
+:ui-test-hilt-manifest -> org.jetbrains.kotlin:kotlin-test [androidTestImplementation] library exact via convention:nowinandroid.android.library
+:ui-test-hilt-manifest -> org.jetbrains.kotlin:kotlin-test [testImplementation] library exact via convention:nowinandroid.android.library
+build-logic|:convention -> androidx.lint:lint-gradle [lintChecks] library exact
+build-logic|:convention -> androidx.room:room-gradle-plugin [compileOnly] library exact
+build-logic|:convention -> com.android.tools.build:gradle-api [compileOnly] library exact
+build-logic|:convention -> com.android.tools:common [compileOnly] library exact
+build-logic|:convention -> com.diffplug.spotless:spotless-plugin-gradle [compileOnly] library exact
+build-logic|:convention -> com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin [compileOnly] library exact
+build-logic|:convention -> com.google.firebase:firebase-crashlytics-gradle [compileOnly] library exact
+build-logic|:convention -> com.google.firebase:perf-plugin [compileOnly] library exact
+build-logic|:convention -> com.google.truth:truth [implementation] library exact
+build-logic|:convention -> org.jetbrains.kotlin:compose-compiler-gradle-plugin [compileOnly] library exact
+build-logic|:convention -> org.jetbrains.kotlin:kotlin-gradle-plugin [compileOnly] library exact
+diagnostic info code-defined-variants Product flavors are created in code, so their names were taken from configuration names such as testDemoImplementation. (29 modules)

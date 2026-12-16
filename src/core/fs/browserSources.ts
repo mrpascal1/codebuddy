@@ -23,7 +23,7 @@ export class HandleSource implements ProjectSource {
         const kind = classifyFile(childRel);
         if (!kind) continue;
         const file = await (entry as FileSystemFileHandle).getFile();
-        yield { path: childRel, kind, size: file.size, lastModified: file.lastModified, read: () => file.text() };
+        yield { path: childRel, kind, size: file.size, lastModified: file.lastModified, read: () => file.text(), file };
       }
     }
   }
@@ -46,7 +46,7 @@ export class FileListSource implements ProjectSource {
       const rel = full.slice(full.indexOf('/') + 1);
       const kind = classifyFile(rel);
       if (!kind || !isPathIncluded(rel, opts)) continue;
-      yield { path: rel, kind, size: file.size, lastModified: file.lastModified, read: () => file.text() };
+      yield { path: rel, kind, size: file.size, lastModified: file.lastModified, read: () => file.text(), file };
     }
   }
 }
@@ -73,7 +73,7 @@ export class EntrySource implements ProjectSource {
         const kind = classifyFile(childRel);
         if (!kind) continue;
         const file = await new Promise<File>((res, rej) => (entry as FileSystemFileEntry).file(res, rej));
-        yield { path: childRel, kind, size: file.size, lastModified: file.lastModified, read: () => file.text() };
+        yield { path: childRel, kind, size: file.size, lastModified: file.lastModified, read: () => file.text(), file };
       }
     }
   }

@@ -1,0 +1,586 @@
+project antennapod
+build (main) main dir=. catalogs=libs
+module : root
+  plugins checkstyle
+module :app app ns=de.danoeh.antennapod flavors=free,play
+  plugins checkstyle com.android.application com.github.spotbugs com.github.triplet.play
+module :app-wearos app ns=de.danoeh.antennapod.wearos flavors=free,play
+  plugins checkstyle com.android.application com.github.spotbugs org.jetbrains.kotlin.plugin.compose org.jlleitschuh.gradle.ktlint
+module :event android-library ns=de.danoeh.antennapod.event
+  plugins checkstyle com.android.library com.github.spotbugs
+module :model android-library ns=de.danoeh.antennapod.model
+  plugins checkstyle com.android.library com.github.spotbugs
+module :system android-library ns=de.danoeh.antennapod.system
+  plugins checkstyle com.android.library com.github.spotbugs
+module :net:common android-library ns=de.danoeh.antennapod.net.common flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :net:discovery android-library ns=de.danoeh.antennapod.net.discovery flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :net:download:service-interface android-library ns=de.danoeh.antennapod.net.download.serviceinterface flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :net:download:service android-library ns=de.danoeh.antennapod.net.download.service flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :net:ssl android-library ns=de.danoeh.antennapod.net.ssl flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :net:sync:gpoddernet android-library ns=de.danoeh.antennapod.net.sync.gpoddernet
+  plugins checkstyle com.android.library com.github.spotbugs
+module :net:sync:service-interface android-library ns=de.danoeh.antennapod.net.sync.serviceinterface
+  plugins checkstyle com.android.library com.github.spotbugs
+module :net:sync:service android-library ns=de.danoeh.antennapod.net.sync.service flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :net:sync:wear-interface android-library ns=de.danoeh.antennapod.net.sync.wearinterface
+  plugins checkstyle com.android.library com.github.spotbugs
+module :parser:feed android-library ns=de.danoeh.antennapod.parser.feed
+  plugins checkstyle com.android.library com.github.spotbugs
+module :parser:media android-library ns=de.danoeh.antennapod.parser.media
+  plugins checkstyle com.android.library com.github.spotbugs
+module :parser:transcript android-library ns=de.danoeh.antennapod.parser.transcript
+  plugins checkstyle com.android.library com.github.spotbugs
+module :playback:base android-library ns=de.danoeh.antennapod.playback.base flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :playback:cast android-library ns=de.danoeh.antennapod.playback.cast flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :playback:service android-library ns=de.danoeh.antennapod.playback.service flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :storage:database android-library ns=de.danoeh.antennapod.storage.database flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :storage:database-maintenance-service android-library ns=de.danoeh.antennapod.storage.databasemaintenanceservice flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :storage:importexport android-library ns=de.danoeh.antennapod.storage.importexport flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :storage:preferences android-library ns=de.danoeh.antennapod.storage.preferences
+  plugins checkstyle com.android.library com.github.spotbugs
+module :ui:app-start-intent android-library ns=de.danoeh.antennapod.ui.appstartintent
+  plugins checkstyle com.android.library com.github.spotbugs
+module :ui:chapters android-library ns=de.danoeh.antennapod.ui.chapters flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :ui:common android-library ns=de.danoeh.antennapod.ui.common
+  plugins checkstyle com.android.library com.github.spotbugs
+module :ui:discovery android-library ns=de.danoeh.antennapod.ui.discovery flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :ui:echo android-library ns=de.danoeh.antennapod.ui.echo flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :ui:episodes android-library ns=de.danoeh.antennapod.ui.episodes
+  plugins checkstyle com.android.library com.github.spotbugs
+module :ui:glide android-library ns=de.danoeh.antennapod.ui.glide flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :ui:i18n android-library ns=de.danoeh.antennapod.ui.i18n
+  plugins checkstyle com.android.library com.github.spotbugs
+module :ui:notifications android-library ns=de.danoeh.antennapod.ui.notifications
+  plugins checkstyle com.android.library com.github.spotbugs
+module :ui:preferences android-library ns=de.danoeh.antennapod.ui.preferences flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :ui:statistics android-library ns=de.danoeh.antennapod.ui.statistics flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :ui:widget android-library ns=de.danoeh.antennapod.ui.widget flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+module :ui:transcript android-library ns=de.danoeh.antennapod.ui.transcript flavors=free,play
+  plugins checkstyle com.android.library com.github.spotbugs
+:app -> :event [implementation] module exact
+:app -> :model [implementation] module exact
+:app -> :net:common [implementation] module exact
+:app -> :net:discovery [implementation] module exact
+:app -> :net:download:service [implementation] module exact
+:app -> :net:download:service-interface [implementation] module exact
+:app -> :net:ssl [implementation] module exact
+:app -> :net:sync:service [implementation] module exact
+:app -> :net:sync:service-interface [implementation] module exact
+:app -> :net:sync:wear-interface [playImplementation] module exact
+:app -> :parser:feed [implementation] module exact
+:app -> :parser:transcript [implementation] module exact
+:app -> :playback:base [implementation] module exact
+:app -> :playback:cast [implementation] module exact
+:app -> :playback:service [implementation] module exact
+:app -> :storage:database [implementation] module exact
+:app -> :storage:database-maintenance-service [implementation] module exact
+:app -> :storage:importexport [implementation] module exact
+:app -> :storage:preferences [implementation] module exact
+:app -> :system [implementation] module exact
+:app -> :ui:app-start-intent [implementation] module exact
+:app -> :ui:chapters [implementation] module exact
+:app -> :ui:common [implementation] module exact
+:app -> :ui:discovery [implementation] module exact
+:app -> :ui:echo [implementation] module exact
+:app -> :ui:episodes [implementation] module exact
+:app -> :ui:glide [implementation] module exact
+:app -> :ui:i18n [implementation] module exact
+:app -> :ui:notifications [implementation] module exact
+:app -> :ui:preferences [implementation] module exact
+:app -> :ui:statistics [implementation] module exact
+:app -> :ui:transcript [implementation] module exact
+:app -> :ui:widget [implementation] module exact
+:app -> androidx.annotation:annotation [annotationProcessor] library exact
+:app -> androidx.appcompat:appcompat [implementation] library exact
+:app -> androidx.coordinatorlayout:coordinatorlayout [implementation] library exact
+:app -> androidx.core:core [implementation] library exact
+:app -> androidx.documentfile:documentfile [implementation] library exact
+:app -> androidx.drawerlayout:drawerlayout [implementation] library exact
+:app -> androidx.fragment:fragment [implementation] library exact
+:app -> androidx.gridlayout:gridlayout [implementation] library exact
+:app -> androidx.media3:media3-common [implementation] library exact
+:app -> androidx.media3:media3-session [implementation] library exact
+:app -> androidx.media3:media3-ui [implementation] library exact
+:app -> androidx.media:media [implementation] library exact
+:app -> androidx.palette:palette [implementation] library exact
+:app -> androidx.preference:preference [implementation] library exact
+:app -> androidx.recyclerview:recyclerview [implementation] library exact
+:app -> androidx.swiperefreshlayout:swiperefreshlayout [implementation] library exact
+:app -> androidx.test.espresso:espresso-contrib [androidTestImplementation] library exact
+:app -> androidx.test.espresso:espresso-core [androidTestImplementation] library exact
+:app -> androidx.test.espresso:espresso-intents [androidTestImplementation] library exact
+:app -> androidx.test.ext:junit [androidTestImplementation] library exact
+:app -> androidx.test:core [testImplementation] library exact
+:app -> androidx.test:rules [androidTestImplementation] library exact
+:app -> androidx.test:runner [androidTestImplementation] library exact
+:app -> androidx.transition:transition [implementation] library exact
+:app -> androidx.viewpager2:viewpager2 [implementation] library exact
+:app -> androidx.work:work-runtime [implementation] library exact
+:app -> com.bytehamster:lib.preferencesearch [implementation] library exact
+:app -> com.github.bumptech.glide:glide [implementation] library exact
+:app -> com.github.skydoves:balloon [implementation] library exact
+:app -> com.google.android.gms:play-services-wearable [playImplementation] library exact
+:app -> com.google.android.material:material [implementation] library exact
+:app -> com.nanohttpd:nanohttpd [androidTestImplementation] library exact
+:app -> com.squareup.okhttp3:okhttp [implementation] library exact
+:app -> com.squareup.okhttp3:okhttp-urlconnection [implementation] library exact
+:app -> commons-io:commons-io [implementation] library exact
+:app -> io.reactivex.rxjava3:rxandroid [implementation] library exact
+:app -> io.reactivex.rxjava3:rxjava [implementation] library exact
+:app -> it.xabaras.android:recyclerview-swipedecorator [implementation] library exact
+:app -> junit:junit [testImplementation] library exact
+:app -> org.apache.commons:commons-lang3 [implementation] library exact
+:app -> org.awaitility:awaitility [androidTestImplementation] library exact
+:app -> org.greenrobot:eventbus [implementation] library exact
+:app -> org.hamcrest:hamcrest [androidTestImplementation] library exact
+:app -> org.hamcrest:hamcrest-library [androidTestImplementation] library exact
+:app -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:app -> org.jsoup:jsoup [implementation] library exact
+:app -> org.robolectric:robolectric [testImplementation] library exact
+:app-wearos -> :model [implementation] module exact
+:app-wearos -> :net:sync:wear-interface [implementation] module exact
+:app-wearos -> :ui:common [implementation] module exact
+:app-wearos -> :ui:notifications [implementation] module exact
+:app-wearos -> androidx.activity:activity-compose [implementation] library exact
+:app-wearos -> androidx.appcompat:appcompat [implementation] library exact
+:app-wearos -> androidx.compose.runtime:runtime [implementation] library exact
+:app-wearos -> androidx.compose.ui:ui [implementation] library exact
+:app-wearos -> androidx.core:core-ktx [implementation] library exact
+:app-wearos -> androidx.lifecycle:lifecycle-runtime-compose [implementation] library exact
+:app-wearos -> androidx.lifecycle:lifecycle-viewmodel-ktx [implementation] library exact
+:app-wearos -> androidx.test:core [testImplementation] library exact
+:app-wearos -> androidx.wear.compose:compose-foundation [implementation] library exact
+:app-wearos -> androidx.wear.compose:compose-material3 [implementation] library exact
+:app-wearos -> androidx.wear:wear [implementation] library exact
+:app-wearos -> androidx.work:work-runtime [implementation] library exact
+:app-wearos -> com.google.android.gms:play-services-wearable [implementation] library exact
+:app-wearos -> com.squareup.okhttp3:okhttp [implementation] library exact
+:app-wearos -> junit:junit [testImplementation] library exact
+:app-wearos -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:app-wearos -> org.jetbrains.kotlinx:kotlinx-coroutines-play-services [implementation] library exact
+:app-wearos -> org.robolectric:robolectric [testImplementation] library exact
+:event -> :model [implementation] module exact
+:event -> androidx.annotation:annotation [annotationProcessor] library exact
+:event -> androidx.core:core [implementation] library exact
+:event -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:model -> androidx.annotation:annotation [annotationProcessor] library exact
+:model -> androidx.media:media [implementation] library exact
+:model -> androidx.test:core [testImplementation] library exact
+:model -> junit:junit [testImplementation] library exact
+:model -> org.apache.commons:commons-lang3 [implementation] library exact
+:model -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:model -> org.mockito:mockito-core [mockitoAgent] library exact via script:mockitoAgent.gradle
+:model -> org.mockito:mockito-core [testImplementation] library exact
+:net:common -> :model [implementation] module exact
+:net:common -> :net:ssl [implementation] module exact
+:net:common -> :storage:preferences [implementation] module exact
+:net:common -> androidx.annotation:annotation [annotationProcessor] library exact
+:net:common -> com.squareup.okhttp3:okhttp [implementation] library exact
+:net:common -> com.squareup.okhttp3:okhttp-urlconnection [implementation] library exact
+:net:common -> junit:junit [testImplementation] library exact
+:net:common -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:net:common -> org.robolectric:robolectric [testImplementation] library exact
+:net:discovery -> :model [implementation] module exact
+:net:discovery -> :net:common [implementation] module exact
+:net:discovery -> :storage:preferences [implementation] module exact
+:net:discovery -> :ui:i18n [implementation] module exact
+:net:discovery -> androidx.annotation:annotation [annotationProcessor] library exact
+:net:discovery -> com.squareup.okhttp3:okhttp [implementation] library exact
+:net:discovery -> io.reactivex.rxjava3:rxandroid [implementation] library exact
+:net:discovery -> io.reactivex.rxjava3:rxjava [implementation] library exact
+:net:discovery -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:net:download:service -> :event [implementation] module exact
+:net:download:service -> :model [implementation] module exact
+:net:download:service -> :net:common [implementation] module exact
+:net:download:service -> :net:download:service-interface [implementation] module exact
+:net:download:service -> :net:sync:service-interface [implementation] module exact
+:net:download:service -> :parser:feed [implementation] module exact
+:net:download:service -> :parser:media [implementation] module exact
+:net:download:service -> :storage:database [implementation] module exact
+:net:download:service -> :storage:preferences [implementation] module exact
+:net:download:service -> :ui:app-start-intent [implementation] module exact
+:net:download:service -> :ui:chapters [implementation] module exact
+:net:download:service -> :ui:notifications [implementation] module exact
+:net:download:service -> :ui:transcript [implementation] module exact
+:net:download:service -> androidx.annotation:annotation [annotationProcessor] library exact
+:net:download:service -> androidx.core:core [implementation] library exact
+:net:download:service -> androidx.documentfile:documentfile [implementation] library exact
+:net:download:service -> androidx.preference:preference [testImplementation] library exact
+:net:download:service -> androidx.work:work-runtime [implementation] library exact
+:net:download:service -> com.github.bumptech.glide:glide [implementation] library exact
+:net:download:service -> com.google.android.material:material [implementation] library exact
+:net:download:service -> com.google.guava:guava [implementation] library exact
+:net:download:service -> com.squareup.okhttp3:okhttp [implementation] library exact
+:net:download:service -> com.squareup.okhttp3:okhttp-urlconnection [implementation] library exact
+:net:download:service -> commons-io:commons-io [implementation] library exact
+:net:download:service -> io.reactivex.rxjava3:rxandroid [implementation] library exact
+:net:download:service -> io.reactivex.rxjava3:rxjava [implementation] library exact
+:net:download:service -> junit:junit [testImplementation] library exact
+:net:download:service -> org.apache.commons:commons-lang3 [implementation] library exact
+:net:download:service -> org.awaitility:awaitility [testImplementation] library exact
+:net:download:service -> org.greenrobot:eventbus [implementation] library exact
+:net:download:service -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:net:download:service -> org.mockito:mockito-core [mockitoAgent] library exact via script:mockitoAgent.gradle
+:net:download:service -> org.mockito:mockito-core [testImplementation] library exact
+:net:download:service -> org.robolectric:robolectric [testImplementation] library exact
+:net:download:service-interface -> :model [implementation] module exact
+:net:download:service-interface -> :net:common [implementation] module exact
+:net:download:service-interface -> :storage:preferences [implementation] module exact
+:net:download:service-interface -> androidx.annotation:annotation [annotationProcessor] library exact
+:net:download:service-interface -> commons-io:commons-io [implementation] library exact
+:net:download:service-interface -> junit:junit [testImplementation] library exact
+:net:download:service-interface -> org.apache.commons:commons-lang3 [implementation] library exact
+:net:download:service-interface -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:net:download:service-interface -> org.robolectric:robolectric [testImplementation] library exact
+:net:ssl -> androidx.annotation:annotation [annotationProcessor] library exact
+:net:ssl -> androidx.appcompat:appcompat [implementation] library exact
+:net:ssl -> com.google.android.gms:play-services-base [playImplementation] library exact
+:net:ssl -> com.squareup.okhttp3:okhttp [implementation] library exact
+:net:ssl -> org.conscrypt:conscrypt-android [freeImplementation] library exact
+:net:ssl -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:net:sync:gpoddernet -> :net:sync:service-interface [implementation] module exact
+:net:sync:gpoddernet -> androidx.annotation:annotation [annotationProcessor] library exact
+:net:sync:gpoddernet -> androidx.appcompat:appcompat [implementation] library exact
+:net:sync:gpoddernet -> com.squareup.okhttp3:okhttp [implementation] library exact
+:net:sync:gpoddernet -> commons-io:commons-io [implementation] library exact
+:net:sync:gpoddernet -> io.reactivex.rxjava3:rxandroid [implementation] library exact
+:net:sync:gpoddernet -> io.reactivex.rxjava3:rxjava [implementation] library exact
+:net:sync:gpoddernet -> junit:junit [testImplementation] library exact
+:net:sync:gpoddernet -> org.apache.commons:commons-lang3 [implementation] library exact
+:net:sync:gpoddernet -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:net:sync:service -> :event [implementation] module exact
+:net:sync:service -> :model [implementation] module exact
+:net:sync:service -> :net:common [implementation] module exact
+:net:sync:service -> :net:download:service-interface [implementation] module exact
+:net:sync:service -> :net:sync:gpoddernet [implementation] module exact
+:net:sync:service -> :net:sync:service-interface [implementation] module exact
+:net:sync:service -> :storage:database [implementation] module exact
+:net:sync:service -> :storage:preferences [implementation] module exact
+:net:sync:service -> :ui:i18n [implementation] module exact
+:net:sync:service -> :ui:notifications [implementation] module exact
+:net:sync:service -> androidx.annotation:annotation [annotationProcessor] library exact
+:net:sync:service -> androidx.core:core [implementation] library exact
+:net:sync:service -> androidx.work:work-runtime [implementation] library exact
+:net:sync:service -> com.google.guava:guava [implementation] library exact
+:net:sync:service -> com.squareup.okhttp3:okhttp [implementation] library exact
+:net:sync:service -> io.reactivex.rxjava3:rxandroid [implementation] library exact
+:net:sync:service -> io.reactivex.rxjava3:rxjava [implementation] library exact
+:net:sync:service -> junit:junit [testImplementation] library exact
+:net:sync:service -> org.apache.commons:commons-lang3 [implementation] library exact
+:net:sync:service -> org.greenrobot:eventbus [implementation] library exact
+:net:sync:service -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:net:sync:service-interface -> :model [implementation] module exact
+:net:sync:service-interface -> :storage:preferences [implementation] module exact
+:net:sync:service-interface -> androidx.annotation:annotation [annotationProcessor] library exact
+:net:sync:service-interface -> io.reactivex.rxjava3:rxandroid [implementation] library exact
+:net:sync:service-interface -> io.reactivex.rxjava3:rxjava [implementation] library exact
+:net:sync:service-interface -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:net:sync:wear-interface -> :model [implementation] module exact
+:net:sync:wear-interface -> androidx.annotation:annotation [annotationProcessor] library exact
+:net:sync:wear-interface -> com.google.android.gms:play-services-wearable [implementation] library exact
+:net:sync:wear-interface -> junit:junit [testImplementation] library exact
+:net:sync:wear-interface -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:net:sync:wear-interface -> org.robolectric:robolectric [testImplementation] library exact
+:parser:feed -> :model [implementation] module exact
+:parser:feed -> androidx.annotation:annotation [annotationProcessor] library exact
+:parser:feed -> androidx.core:core [implementation] library exact
+:parser:feed -> commons-io:commons-io [implementation] library exact
+:parser:feed -> junit:junit [testImplementation] library exact
+:parser:feed -> org.apache.commons:commons-lang3 [implementation] library exact
+:parser:feed -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:parser:feed -> org.jsoup:jsoup [implementation] library exact
+:parser:feed -> org.robolectric:robolectric [testImplementation] library exact
+:parser:media -> :model [implementation] module exact
+:parser:media -> androidx.annotation:annotation [annotationProcessor] library exact
+:parser:media -> commons-io:commons-io [implementation] library exact
+:parser:media -> junit:junit [testImplementation] library exact
+:parser:media -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:parser:media -> org.robolectric:robolectric [testImplementation] library exact
+:parser:transcript -> :model [implementation] module exact
+:parser:transcript -> androidx.annotation:annotation [annotationProcessor] library exact
+:parser:transcript -> androidx.core:core [implementation] library exact
+:parser:transcript -> commons-io:commons-io [implementation] library exact
+:parser:transcript -> junit:junit [testImplementation] library exact
+:parser:transcript -> org.apache.commons:commons-lang3 [implementation] library exact
+:parser:transcript -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:parser:transcript -> org.jsoup:jsoup [implementation] library exact
+:parser:transcript -> org.robolectric:robolectric [testImplementation] library exact
+:playback:base -> :model [implementation] module exact
+:playback:base -> :net:common [implementation] module exact
+:playback:base -> :storage:preferences [testImplementation] module exact
+:playback:base -> :system [implementation] module exact
+:playback:base -> :ui:episodes [implementation] module exact
+:playback:base -> androidx.annotation:annotation [annotationProcessor] library exact
+:playback:base -> androidx.media3:media3-exoplayer [implementation] library exact
+:playback:base -> androidx.media3:media3-session [implementation] library exact
+:playback:base -> androidx.preference:preference [testImplementation] library exact
+:playback:base -> com.github.bumptech.glide:glide [implementation] library exact
+:playback:base -> junit:junit [testImplementation] library exact
+:playback:base -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:playback:base -> org.robolectric:robolectric [testImplementation] library exact
+:playback:cast -> :event [implementation] module exact
+:playback:cast -> :model [implementation] module exact
+:playback:cast -> :playback:base [implementation] module exact
+:playback:cast -> :ui:episodes [implementation] module exact
+:playback:cast -> androidx.annotation:annotation [annotationProcessor] library exact
+:playback:cast -> androidx.appcompat:appcompat [implementation] library exact
+:playback:cast -> androidx.media3:media3-cast [playImplementation] library exact
+:playback:cast -> androidx.media3:media3-exoplayer [implementation] library exact
+:playback:cast -> androidx.mediarouter:mediarouter [playApi] library exact
+:playback:cast -> com.google.android.gms:play-services-cast-framework [playApi] library exact
+:playback:cast -> org.greenrobot:eventbus [implementation] library exact
+:playback:cast -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:playback:service -> :event [implementation] module exact
+:playback:service -> :model [implementation] module exact
+:playback:service -> :net:common [implementation] module exact
+:playback:service -> :net:sync:service-interface [implementation] module exact
+:playback:service -> :playback:base [implementation] module exact
+:playback:service -> :playback:cast [implementation] module exact
+:playback:service -> :storage:database [implementation] module exact
+:playback:service -> :storage:preferences [implementation] module exact
+:playback:service -> :ui:app-start-intent [implementation] module exact
+:playback:service -> :ui:chapters [implementation] module exact
+:playback:service -> :ui:common [implementation] module exact
+:playback:service -> :ui:episodes [implementation] module exact
+:playback:service -> :ui:i18n [implementation] module exact
+:playback:service -> :ui:notifications [implementation] module exact
+:playback:service -> :ui:widget [implementation] module exact
+:playback:service -> androidx.annotation:annotation [annotationProcessor] library exact
+:playback:service -> androidx.appcompat:appcompat [implementation] library exact
+:playback:service -> androidx.car.app:app [implementation] library exact
+:playback:service -> androidx.core:core [implementation] library exact
+:playback:service -> androidx.media3:media3-exoplayer [implementation] library exact
+:playback:service -> androidx.media3:media3-session [implementation] library exact
+:playback:service -> androidx.media3:media3-ui [implementation] library exact
+:playback:service -> androidx.media:media [implementation] library exact
+:playback:service -> androidx.test:core [testImplementation] library exact
+:playback:service -> com.github.bumptech.glide:glide [implementation] library exact
+:playback:service -> io.reactivex.rxjava3:rxandroid [implementation] library exact
+:playback:service -> io.reactivex.rxjava3:rxjava [implementation] library exact
+:playback:service -> junit:junit [testImplementation] library exact
+:playback:service -> org.apache.commons:commons-lang3 [implementation] library exact
+:playback:service -> org.greenrobot:eventbus [implementation] library exact
+:playback:service -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:playback:service -> org.mockito:mockito-core [mockitoAgent] library exact via script:mockitoAgent.gradle
+:playback:service -> org.mockito:mockito-core [testImplementation] library exact
+:playback:service -> org.robolectric:robolectric [testImplementation] library exact
+:storage:database -> :event [implementation] module exact
+:storage:database -> :model [implementation] module exact
+:storage:database -> :net:download:service-interface [implementation] module exact
+:storage:database -> :net:sync:service-interface [implementation] module exact
+:storage:database -> :parser:feed [testImplementation] module exact
+:storage:database -> :storage:preferences [implementation] module exact
+:storage:database -> :system [implementation] module exact
+:storage:database -> :ui:app-start-intent [implementation] module exact
+:storage:database -> androidx.annotation:annotation [annotationProcessor] library exact
+:storage:database -> androidx.core:core [implementation] library exact
+:storage:database -> androidx.documentfile:documentfile [implementation] library exact
+:storage:database -> androidx.test:core [testImplementation] library exact
+:storage:database -> com.google.guava:guava [implementation] library exact
+:storage:database -> commons-io:commons-io [implementation] library exact
+:storage:database -> junit:junit [testImplementation] library exact
+:storage:database -> org.apache.commons:commons-lang3 [implementation] library exact
+:storage:database -> org.greenrobot:eventbus [implementation] library exact
+:storage:database -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:storage:database -> org.robolectric:robolectric [testImplementation] library exact
+:storage:database-maintenance-service -> :storage:database [implementation] module exact
+:storage:database-maintenance-service -> :ui:notifications [implementation] module exact
+:storage:database-maintenance-service -> androidx.annotation:annotation [annotationProcessor] library exact
+:storage:database-maintenance-service -> androidx.core:core [implementation] library exact
+:storage:database-maintenance-service -> androidx.work:work-runtime [implementation] library exact
+:storage:database-maintenance-service -> com.google.guava:guava [implementation] library exact
+:storage:database-maintenance-service -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:storage:importexport -> :event [implementation] module exact
+:storage:importexport -> :model [implementation] module exact
+:storage:importexport -> :net:download:service-interface [implementation] module exact
+:storage:importexport -> :storage:database [implementation] module exact
+:storage:importexport -> :storage:preferences [implementation] module exact
+:storage:importexport -> :ui:i18n [implementation] module exact
+:storage:importexport -> :ui:notifications [implementation] module exact
+:storage:importexport -> androidx.annotation:annotation [annotationProcessor] library exact
+:storage:importexport -> androidx.core:core [implementation] library exact
+:storage:importexport -> androidx.documentfile:documentfile [implementation] library exact
+:storage:importexport -> androidx.test:core [testImplementation] library exact
+:storage:importexport -> androidx.work:work-runtime [implementation] library exact
+:storage:importexport -> com.google.guava:guava [implementation] library exact
+:storage:importexport -> commons-io:commons-io [implementation] library exact
+:storage:importexport -> io.reactivex.rxjava3:rxandroid [implementation] library exact
+:storage:importexport -> io.reactivex.rxjava3:rxjava [implementation] library exact
+:storage:importexport -> junit:junit [testImplementation] library exact
+:storage:importexport -> org.greenrobot:eventbus [implementation] library exact
+:storage:importexport -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:storage:importexport -> org.robolectric:robolectric [testImplementation] library exact
+:storage:preferences -> :model [implementation] module exact
+:storage:preferences -> androidx.annotation:annotation [annotationProcessor] library exact
+:storage:preferences -> androidx.fragment:fragment [implementation] library exact
+:storage:preferences -> androidx.preference:preference [implementation] library exact
+:storage:preferences -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:system -> :storage:preferences [implementation] module exact
+:system -> commons-io:commons-io [implementation] library exact
+:system -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:ui:app-start-intent -> androidx.annotation:annotation [annotationProcessor] library exact
+:ui:app-start-intent -> androidx.media3:media3-common [implementation] library exact
+:ui:app-start-intent -> androidx.media3:media3-session [implementation] library exact
+:ui:app-start-intent -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:ui:chapters -> :model [implementation] module exact
+:ui:chapters -> :net:common [implementation] module exact
+:ui:chapters -> :parser:feed [implementation] module exact
+:ui:chapters -> :parser:media [implementation] module exact
+:ui:chapters -> :parser:transcript [implementation] module exact
+:ui:chapters -> :storage:database [implementation] module exact
+:ui:chapters -> androidx.annotation:annotation [annotationProcessor] library exact
+:ui:chapters -> androidx.test:core [testImplementation] library exact
+:ui:chapters -> com.squareup.okhttp3:okhttp [implementation] library exact
+:ui:chapters -> commons-io:commons-io [implementation] library exact
+:ui:chapters -> junit:junit [testImplementation] library exact
+:ui:chapters -> org.apache.commons:commons-lang3 [implementation] library exact
+:ui:chapters -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:ui:chapters -> org.robolectric:robolectric [testImplementation] library exact
+:ui:common -> :storage:preferences [implementation] module exact
+:ui:common -> :ui:i18n [implementation] module exact
+:ui:common -> androidx.annotation:annotation [annotationProcessor] library exact
+:ui:common -> androidx.appcompat:appcompat [implementation] library exact
+:ui:common -> androidx.core:core-splashscreen [implementation] library exact
+:ui:common -> androidx.viewpager2:viewpager2 [implementation] library exact
+:ui:common -> com.google.android.material:material [implementation] library exact
+:ui:common -> commons-io:commons-io [implementation] library exact
+:ui:common -> junit:junit [testImplementation] library exact
+:ui:common -> org.apache.commons:commons-lang3 [implementation] library exact
+:ui:common -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:ui:discovery -> :event [implementation] module exact
+:ui:discovery -> :model [implementation] module exact
+:ui:discovery -> :net:discovery [implementation] module exact
+:ui:discovery -> :storage:database [implementation] module exact
+:ui:discovery -> :ui:app-start-intent [implementation] module exact
+:ui:discovery -> :ui:common [implementation] module exact
+:ui:discovery -> androidx.annotation:annotation [annotationProcessor] library exact
+:ui:discovery -> androidx.appcompat:appcompat [implementation] library exact
+:ui:discovery -> com.github.bumptech.glide:glide [implementation] library exact
+:ui:discovery -> com.google.android.material:material [implementation] library exact
+:ui:discovery -> io.reactivex.rxjava3:rxandroid [implementation] library exact
+:ui:discovery -> io.reactivex.rxjava3:rxjava [implementation] library exact
+:ui:discovery -> org.greenrobot:eventbus [implementation] library exact
+:ui:discovery -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:ui:echo -> :model [implementation] module exact
+:ui:echo -> :storage:database [implementation] module exact
+:ui:echo -> :storage:preferences [implementation] module exact
+:ui:echo -> :ui:common [implementation] module exact
+:ui:echo -> :ui:episodes [implementation] module exact
+:ui:echo -> androidx.annotation:annotation [annotationProcessor] library exact
+:ui:echo -> androidx.appcompat:appcompat [implementation] library exact
+:ui:echo -> com.github.bumptech.glide:glide [implementation] library exact
+:ui:echo -> com.google.android.material:material [implementation] library exact
+:ui:echo -> io.reactivex.rxjava3:rxandroid [implementation] library exact
+:ui:echo -> io.reactivex.rxjava3:rxjava [implementation] library exact
+:ui:echo -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:ui:episodes -> :model [implementation] module exact
+:ui:episodes -> :storage:preferences [implementation] module exact
+:ui:episodes -> :ui:common [implementation] module exact
+:ui:episodes -> androidx.annotation:annotation [annotationProcessor] library exact
+:ui:episodes -> androidx.appcompat:appcompat [implementation] library exact
+:ui:episodes -> androidx.core:core [implementation] library exact
+:ui:episodes -> com.google.android.material:material [implementation] library exact
+:ui:episodes -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:ui:glide -> :model [implementation] module exact
+:ui:glide -> :net:common [implementation] module exact
+:ui:glide -> androidx.palette:palette [implementation] library exact
+:ui:glide -> com.github.bumptech.glide:compiler [annotationProcessor] library exact
+:ui:glide -> com.github.bumptech.glide:glide [implementation] library exact
+:ui:glide -> com.github.bumptech.glide:okhttp3-integration [implementation] library exact
+:ui:glide -> com.squareup.okhttp3:okhttp [implementation] library exact
+:ui:glide -> commons-io:commons-io [implementation] library exact
+:ui:glide -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:ui:i18n -> androidx.annotation:annotation [annotationProcessor] library exact
+:ui:i18n -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:ui:notifications -> :storage:preferences [implementation] module exact
+:ui:notifications -> :ui:i18n [implementation] module exact
+:ui:notifications -> androidx.annotation:annotation [annotationProcessor] library exact
+:ui:notifications -> androidx.core:core [implementation] library exact
+:ui:notifications -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:ui:preferences -> :event [implementation] module exact
+:ui:preferences -> :model [implementation] module exact
+:ui:preferences -> :net:common [implementation] module exact
+:ui:preferences -> :net:sync:gpoddernet [implementation] module exact
+:ui:preferences -> :net:sync:service [implementation] module exact
+:ui:preferences -> :net:sync:service-interface [implementation] module exact
+:ui:preferences -> :storage:importexport [implementation] module exact
+:ui:preferences -> :storage:preferences [implementation] module exact
+:ui:preferences -> :system [implementation] module exact
+:ui:preferences -> :ui:common [implementation] module exact
+:ui:preferences -> :ui:i18n [implementation] module exact
+:ui:preferences -> androidx.annotation:annotation [annotationProcessor] library exact
+:ui:preferences -> androidx.appcompat:appcompat [implementation] library exact
+:ui:preferences -> androidx.fragment:fragment [implementation] library exact
+:ui:preferences -> androidx.preference:preference [implementation] library exact
+:ui:preferences -> androidx.recyclerview:recyclerview [implementation] library exact
+:ui:preferences -> androidx.work:work-runtime [implementation] library exact
+:ui:preferences -> com.bytehamster:lib.preferencesearch [implementation] library exact
+:ui:preferences -> com.github.bumptech.glide:glide [implementation] library exact
+:ui:preferences -> com.google.android.material:material [implementation] library exact
+:ui:preferences -> com.squareup.okhttp3:okhttp [implementation] library exact
+:ui:preferences -> com.squareup.okhttp3:okhttp-urlconnection [implementation] library exact
+:ui:preferences -> io.reactivex.rxjava3:rxandroid [implementation] library exact
+:ui:preferences -> io.reactivex.rxjava3:rxjava [implementation] library exact
+:ui:preferences -> org.greenrobot:eventbus [implementation] library exact
+:ui:preferences -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:ui:statistics -> :event [implementation] module exact
+:ui:statistics -> :model [implementation] module exact
+:ui:statistics -> :storage:database [implementation] module exact
+:ui:statistics -> :ui:app-start-intent [implementation] module exact
+:ui:statistics -> :ui:common [implementation] module exact
+:ui:statistics -> :ui:echo [implementation] module exact
+:ui:statistics -> androidx.annotation:annotation [annotationProcessor] library exact
+:ui:statistics -> androidx.appcompat:appcompat [implementation] library exact
+:ui:statistics -> androidx.core:core [implementation] library exact
+:ui:statistics -> androidx.fragment:fragment [implementation] library exact
+:ui:statistics -> androidx.recyclerview:recyclerview [implementation] library exact
+:ui:statistics -> androidx.viewpager2:viewpager2 [implementation] library exact
+:ui:statistics -> com.github.bumptech.glide:glide [implementation] library exact
+:ui:statistics -> com.google.android.material:material [implementation] library exact
+:ui:statistics -> io.reactivex.rxjava3:rxandroid [implementation] library exact
+:ui:statistics -> io.reactivex.rxjava3:rxjava [implementation] library exact
+:ui:statistics -> org.greenrobot:eventbus [implementation] library exact
+:ui:statistics -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:ui:transcript -> :model [implementation] module exact
+:ui:transcript -> :net:common [implementation] module exact
+:ui:transcript -> :parser:media [implementation] module exact
+:ui:transcript -> :parser:transcript [implementation] module exact
+:ui:transcript -> com.squareup.okhttp3:okhttp [implementation] library exact
+:ui:transcript -> commons-io:commons-io [implementation] library exact
+:ui:transcript -> org.apache.commons:commons-lang3 [implementation] library exact
+:ui:transcript -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle
+:ui:widget -> :model [implementation] module exact
+:ui:widget -> :playback:base [implementation] module exact
+:ui:widget -> :storage:database [implementation] module exact
+:ui:widget -> :storage:preferences [implementation] module exact
+:ui:widget -> :ui:app-start-intent [implementation] module exact
+:ui:widget -> :ui:common [implementation] module exact
+:ui:widget -> :ui:episodes [implementation] module exact
+:ui:widget -> :ui:glide [implementation] module exact
+:ui:widget -> :ui:i18n [implementation] module exact
+:ui:widget -> androidx.annotation:annotation [annotationProcessor] library exact
+:ui:widget -> androidx.appcompat:appcompat [implementation] library exact
+:ui:widget -> androidx.media3:media3-common [implementation] library exact
+:ui:widget -> androidx.work:work-runtime [implementation] library exact
+:ui:widget -> com.github.bumptech.glide:glide [implementation] library exact
+:ui:widget -> com.google.guava:guava [implementation] library exact
+:ui:widget -> org.jetbrains.kotlin:kotlin-bom [implementation] library exact via script:common.gradle

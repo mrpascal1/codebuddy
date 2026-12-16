@@ -1,0 +1,3 @@
+rootProject.name = 'legacy'
+include ':app', ':lib'
+include(":data")

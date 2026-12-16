@@ -1,5 +1,5 @@
 import { useRef, useState, type DragEvent } from 'react';
-import { Boxes, FolderOpen, Layers, Library, Lock, Network, Package, Puzzle, Upload } from 'lucide-react';
+import { Boxes, FileJson, FolderOpen, Layers, Library, Lock, Network, Package, Puzzle, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -9,6 +9,7 @@ import { FileListSource, pickDirectory, sourceFromDrop, supportsDirectoryPicker 
 import type { ProjectSource } from '@/core/fs/types';
 import type { ScanOptions } from '@/core/scan/ignore';
 import { Logo } from '@/app/shell/AppHeader';
+import { parseSnapshot, SnapshotError, type Snapshot } from '@/core/snapshot';
 
 const FEATURES = [
   { icon: Boxes, label: 'Modules' },
@@ -23,10 +24,12 @@ interface Props {
   options: ScanOptions;
   onOptionsChange: (o: ScanOptions) => void;
   onOpen: (source: ProjectSource) => void;
+  onSnapshot: (snapshot: Snapshot) => void;
 }
 
-export function HomeView({ options, onOptionsChange, onOpen }: Props) {
+export function HomeView({ options, onOptionsChange, onOpen, onSnapshot }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const jsonRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const canPick = supportsDirectoryPicker();
 
@@ -40,9 +43,22 @@ export function HomeView({ options, onOptionsChange, onOpen }: Props) {
     }
   };
 
+  const openJson = async (file: File) => {
+    try {
+      onSnapshot(parseSnapshot(await file.text()));
+    } catch (e) {
+      toast.error('Could not open the saved analysis', { description: e instanceof SnapshotError ? e.message : String(e) });
+    }
+  };
+
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setDragging(false);
+    const only = e.dataTransfer.files.length === 1 ? e.dataTransfer.files[0] : undefined;
+    if (only && only.name.toLowerCase().endsWith('.json')) {
+      void openJson(only);
+      return;
+    }
     // sourceFromDrop reads the DataTransfer synchronously before its first await.
     sourceFromDrop(e.dataTransfer)
       .then((src) => (src ? onOpen(src) : toast.error('Drop a folder', { description: 'Drag the Android project folder itself, not files inside it.' })))
@@ -81,12 +97,32 @@ export function HomeView({ options, onOptionsChange, onOpen }: Props) {
           </div>
           <div className="text-center">
             <p className="font-medium">{dragging ? 'Drop to open' : 'Drop your project folder here'}</p>
-            <p className="text-sm text-muted-foreground">The folder that contains settings.gradle(.kts)</p>
+            <p className="text-sm text-muted-foreground">The folder that contains settings.gradle(.kts), or a saved analysis (.json)</p>
           </div>
-          <Button size="lg" onClick={open} data-testid="open-project">
-            <FolderOpen data-icon="inline-start" />
-            Open project folder
-          </Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button size="lg" onClick={open} data-testid="open-project">
+              <FolderOpen data-icon="inline-start" />
+              Open project folder
+            </Button>
+            <Button size="lg" variant="outline" onClick={() => jsonRef.current?.click()} data-testid="open-snapshot">
+              <FileJson data-icon="inline-start" />
+              Open saved analysis
+            </Button>
+          </div>
+          <input
+            ref={jsonRef}
+            type="file"
+            accept=".json,application/json"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            data-testid="snapshot-input"
+            onChange={(e) => {
+              const f = e.currentTarget.files?.[0];
+              if (f) void openJson(f);
+              e.currentTarget.value = '';
+            }}
+          />
           <input
             ref={inputRef}
             type="file"

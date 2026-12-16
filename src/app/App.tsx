@@ -4,25 +4,83 @@ import { Toaster } from '@/components/ui/sonner';
 import { ThemeProvider } from '@/app/theme/ThemeProvider';
 import { AppHeader } from '@/app/shell/AppHeader';
 import { SystemCheckDialog } from '@/app/system/SystemCheckDialog';
+import { AnalyzingView } from '@/app/views/AnalyzingView';
 import { HomeView } from '@/app/views/HomeView';
-import { ScanView } from '@/app/views/ScanView';
+import { Workspace } from '@/app/workspace/Workspace';
 import type { ProjectSource } from '@/core/fs/types';
+import { DEFAULT_FILTER, type GraphFilter } from '@/core/graph/moduleGraph';
+import type { ProjectModel } from '@/core/model';
 import { DEFAULT_SCAN_OPTIONS, type ScanOptions } from '@/core/scan/ignore';
+import type { Snapshot } from '@/core/snapshot';
+
+type Screen =
+  | { kind: 'home' }
+  | { kind: 'analyzing'; source: ProjectSource }
+  | { kind: 'workspace'; model: ProjectModel; filter: GraphFilter; origin: string; source?: ProjectSource; run: number };
+
+let runs = 0;
 
 export function App() {
-  const [source, setSource] = useState<ProjectSource | null>(null);
+  const [screen, setScreen] = useState<Screen>({ kind: 'home' });
   const [options, setOptions] = useState<ScanOptions>(DEFAULT_SCAN_OPTIONS);
   const [checkOpen, setCheckOpen] = useState(false);
+  // The filter of the workspace being re-scanned carries over to the new result.
+  const [carryFilter, setCarryFilter] = useState<GraphFilter>(DEFAULT_FILTER);
+
+  const openSnapshot = (s: Snapshot) => {
+    const when = s.createdAt ? new Date(s.createdAt).toLocaleString() : 'unknown date';
+    setScreen({ kind: 'workspace', model: s.model, filter: s.settings.filter, origin: `Saved analysis from ${when}`, run: ++runs });
+  };
 
   return (
     <ThemeProvider>
       <TooltipProvider delayDuration={300}>
         <div className="flex h-dvh flex-col">
           <AppHeader onSystemCheck={() => setCheckOpen(true)} />
-          {source ? (
-            <ScanView source={source} options={options} onBack={() => setSource(null)} />
-          ) : (
-            <HomeView options={options} onOptionsChange={setOptions} onOpen={setSource} />
+          {screen.kind === 'home' && (
+            <HomeView
+              options={options}
+              onOptionsChange={setOptions}
+              onOpen={(source) => {
+                setCarryFilter(DEFAULT_FILTER);
+                setScreen({ kind: 'analyzing', source });
+              }}
+              onSnapshot={openSnapshot}
+            />
+          )}
+          {screen.kind === 'analyzing' && (
+            <AnalyzingView
+              source={screen.source}
+              options={options}
+              onCancel={() => setScreen({ kind: 'home' })}
+              onDone={(model) =>
+                setScreen({
+                  kind: 'workspace',
+                  model,
+                  filter: carryFilter,
+                  source: screen.source,
+                  origin: `Analyzed in ${model.stats.ms < 1000 ? `${model.stats.ms} ms` : `${(model.stats.ms / 1000).toFixed(1)} s`}`,
+                  run: ++runs,
+                })
+              }
+            />
+          )}
+          {screen.kind === 'workspace' && (
+            <Workspace
+              key={screen.run}
+              model={screen.model}
+              initialFilter={screen.filter}
+              origin={screen.origin}
+              onRescan={
+                screen.source?.origin === 'handle'
+                  ? (filter) => {
+                      setCarryFilter(filter);
+                      setScreen({ kind: 'analyzing', source: screen.source! });
+                    }
+                  : undefined
+              }
+              onClose={() => setScreen({ kind: 'home' })}
+            />
           )}
         </div>
         <SystemCheckDialog open={checkOpen} onOpenChange={setCheckOpen} />

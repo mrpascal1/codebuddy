@@ -1,0 +1,50 @@
+project KaMPKit
+build (main) main dir=. catalogs=libs
+module : root
+  plugins 
+module :app app ns=co.touchlab.kampkit.android
+  plugins com.android.application org.jetbrains.kotlin.plugin.compose org.jlleitschuh.gradle.ktlint
+module :shared kmp ns=co.touchlab.kampkit
+  plugins app.cash.sqldelight co.touchlab.skie com.android.kotlin.multiplatform.library org.jetbrains.kotlin.multiplatform org.jetbrains.kotlin.plugin.serialization org.jlleitschuh.gradle.ktlint
+:app -> :shared [implementation] module exact
+:app -> androidx.activity:activity-compose [implementation] library exact via bundle:libs.bundles.app.ui
+:app -> androidx.compose.foundation:foundation [implementation] library exact via bundle:libs.bundles.app.ui
+:app -> androidx.compose.material:material [implementation] library exact via bundle:libs.bundles.app.ui
+:app -> androidx.compose.ui:ui [implementation] library exact via bundle:libs.bundles.app.ui
+:app -> androidx.compose.ui:ui-tooling [implementation] library exact via bundle:libs.bundles.app.ui
+:app -> androidx.core:core-ktx [implementation] library exact via bundle:libs.bundles.app.ui
+:app -> androidx.lifecycle:lifecycle-runtime-compose [implementation] library exact via bundle:libs.bundles.app.ui
+:app -> androidx.lifecycle:lifecycle-runtime-ktx [implementation] library exact via bundle:libs.bundles.app.ui
+:app -> androidx.lifecycle:lifecycle-viewmodel-ktx [implementation] library exact via bundle:libs.bundles.app.ui
+:app -> com.android.tools:desugar_jdk_libs [coreLibraryDesugaring] library exact
+:app -> com.russhwolf:multiplatform-settings [implementation] library exact
+:app -> io.insert-koin:koin-android [implementation] library exact
+:app -> org.jetbrains.kotlinx:kotlinx-datetime [implementation] library exact
+:shared -> androidx.lifecycle:lifecycle-viewmodel-ktx [androidMainImplementation] library exact
+:shared -> androidx.test.ext:junit-ktx [androidHostTestImplementation] library exact via bundle:libs.bundles.shared.androidTest
+:shared -> app.cash.sqldelight:android-driver [androidMainImplementation] library exact
+:shared -> app.cash.sqldelight:coroutines-extensions [commonMainImplementation] library exact
+:shared -> app.cash.sqldelight:native-driver [iosMainImplementation] library exact
+:shared -> app.cash.sqldelight:sqlite-driver [androidHostTestImplementation] library exact via bundle:libs.bundles.shared.androidTest
+:shared -> app.cash.turbine:turbine [commonTestImplementation] library exact via bundle:libs.bundles.shared.commonTest
+:shared -> co.touchlab.skie:configuration-annotations [commonMainImplementation] library exact
+:shared -> co.touchlab:kermit [commonMainApi] library exact
+:shared -> co.touchlab:kermit-simple [iosMainApi] library exact
+:shared -> com.russhwolf:multiplatform-settings [commonMainImplementation] library exact
+:shared -> com.russhwolf:multiplatform-settings-test [commonTestImplementation] library exact via bundle:libs.bundles.shared.commonTest
+:shared -> io.insert-koin:koin-core [commonMainImplementation] library exact
+:shared -> io.insert-koin:koin-core-viewmodel [commonMainImplementation] library exact
+:shared -> io.insert-koin:koin-test [commonTestImplementation] library exact via bundle:libs.bundles.shared.commonTest
+:shared -> io.ktor:ktor-client-content-negotiation [commonMainImplementation] library exact via bundle:libs.bundles.ktor.common
+:shared -> io.ktor:ktor-client-core [commonMainImplementation] library exact via bundle:libs.bundles.ktor.common
+:shared -> io.ktor:ktor-client-ios [iosMainImplementation] library exact
+:shared -> io.ktor:ktor-client-logging [commonMainImplementation] library exact via bundle:libs.bundles.ktor.common
+:shared -> io.ktor:ktor-client-mock [commonTestImplementation] library exact via bundle:libs.bundles.shared.commonTest
+:shared -> io.ktor:ktor-client-okhttp [androidMainImplementation] library exact
+:shared -> io.ktor:ktor-serialization-kotlinx-json [commonMainImplementation] library exact via bundle:libs.bundles.ktor.common
+:shared -> org.jetbrains.kotlin:kotlin-test [commonTestImplementation] library exact via bundle:libs.bundles.shared.commonTest
+:shared -> org.jetbrains.kotlinx:kotlinx-coroutines-core [commonMainImplementation] library exact
+:shared -> org.jetbrains.kotlinx:kotlinx-coroutines-test [androidHostTestImplementation] library exact via bundle:libs.bundles.shared.androidTest
+:shared -> org.jetbrains.kotlinx:kotlinx-coroutines-test [commonTestImplementation] library exact via bundle:libs.bundles.shared.commonTest
+:shared -> org.jetbrains.kotlinx:kotlinx-datetime [commonMainImplementation] library exact
+:shared -> org.robolectric:robolectric [androidHostTestImplementation] library exact via bundle:libs.bundles.shared.androidTest

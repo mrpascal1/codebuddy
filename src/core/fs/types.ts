@@ -7,6 +7,8 @@ export interface ProjectFile {
   size: number;
   lastModified: number;
   read(): Promise<string>;
+  /** The browser File, handed to workers without copying. Absent for the Node source used by tests. */
+  file?: Blob;
 }
 
 /** A project folder, however it was opened. */

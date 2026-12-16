@@ -1,6 +1,6 @@
 import { supportsDirectoryPicker } from '@/core/fs/browserSources';
 import { loadGrammarBytes } from '@/workers/grammarAssets';
-import { ParseWorkerClient } from '@/workers/client';
+import { AnalysisWorkerClient } from '@/workers/client';
 import type { ProbeResult } from '@/workers/protocol';
 import { elkLayout } from '@/app/graph/elkLayout';
 
@@ -42,7 +42,7 @@ export async function runSelfCheck(): Promise<CheckResult[]> {
   });
 
   let t = performance.now();
-  const client = new ParseWorkerClient();
+  const client = new AnalysisWorkerClient();
   try {
     const bytes = await loadGrammarBytes();
     await client.request({ type: 'init', bytes });

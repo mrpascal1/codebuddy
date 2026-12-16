@@ -13,3 +13,12 @@ export async function openApp(page: Page): Promise<string[]> {
   await expect(page.getByRole('heading', { name: 'Map your Android project' })).toBeVisible();
   return errors;
 }
+
+export const ossFixture = (name: string) => fileURLToPath(new URL(`../test/fixtures/oss/${name}`, import.meta.url));
+
+/** Uploads a folder through the folder input (works in every engine) and waits for the laid-out graph. */
+export async function openFolder(page: Page, dir: string) {
+  await page.getByTestId('folder-input').setInputFiles(dir);
+  await expect(page.getByTestId('workspace')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('module-graph')).toHaveAttribute('data-busy', 'false', { timeout: 60_000 });
+}

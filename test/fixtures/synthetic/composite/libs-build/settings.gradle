@@ -1,0 +1,2 @@
+rootProject.name = 'libs-build'
+include ':legacy', ':shiny'
