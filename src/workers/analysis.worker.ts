@@ -1,7 +1,11 @@
 /// <reference lib="webworker" />
 import { analyzeProject } from '@/core/analyze';
 import { parseFile } from '@/core/code/parseFile';
+import type { FileFacts } from '@/core/code/facts';
+import type { CodeModel } from '@/core/code/model';
 import { resolveCode } from '@/core/code/resolve';
+import { resolveDi } from '@/core/di/resolve';
+import type { ProjectModel } from '@/core/model';
 import { parseKotlinToIr } from '@/core/gradle/kotlinParse';
 import { initTreeSitter, parserFor } from '@/core/parse/treeSitter';
 import type { ProbeResult, ReadReply, ToWorker, WorkerRequest, WorkerResponse } from './protocol';
@@ -11,6 +15,8 @@ declare const self: DedicatedWorkerGlobalScope;
 const decoder = new TextDecoder();
 let nextReadId = 1;
 const reads = new Map<number, { resolve: (r: ReadReply['files']) => void }>();
+/** Inputs of the last `resolve`, for the `di` request that follows it. */
+let lastResolve: { model: ProjectModel; facts: FileFacts[]; code: CodeModel } | undefined;
 
 /** Asks the main thread for file contents (see WorkerFile for why the worker cannot read them itself). */
 function readFiles(paths: string[]): Promise<ReadReply['files']> {
@@ -46,8 +52,17 @@ async function handle(msg: WorkerRequest): Promise<unknown> {
       });
     case 'extract':
       return msg.files.map((f) => parseFile(f.path, f.lang, decoder.decode(f.bytes)));
-    case 'resolve':
-      return resolveCode(msg.model, msg.facts, msg.parseMs);
+    case 'resolve': {
+      const out = resolveCode(msg.model, msg.facts, msg.parseMs);
+      lastResolve = { model: msg.model, facts: msg.facts, code: out.code };
+      return out;
+    }
+    case 'di': {
+      if (!lastResolve) throw new Error('No code graph to build the DI graph from');
+      const { model, facts, code } = lastResolve;
+      lastResolve = undefined;
+      return resolveDi(model, facts, code);
+    }
     case 'analyze': {
       let last = 0;
       return analyzeProject({

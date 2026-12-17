@@ -2,7 +2,7 @@ import { analyzeGradle, type AnalysisFile } from './gradle/analyze';
 import type { Stmt } from './gradle/ir';
 import type { ProjectModel } from './model';
 
-export type StageId = 'read' | 'gradle' | 'parse' | 'resolve' | 'model';
+export type StageId = 'read' | 'gradle' | 'parse' | 'resolve' | 'di' | 'model';
 
 export interface AnalysisProgress {
   stage: StageId;

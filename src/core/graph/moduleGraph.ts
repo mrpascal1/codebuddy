@@ -14,9 +14,11 @@ export interface GraphFilter {
   showInferred: boolean;
   /** Code view: draw packages from outside the project (libraries, JDK, Android) that the code uses. */
   showExternal: boolean;
+  /** DI view: draw types Hilt, Dagger or Koin provide themselves (e.g. `@ApplicationContext Context`). */
+  showDiBuiltins: boolean;
 }
 
-export const DEFAULT_FILTER: GraphFilter = { scopes: ['main'], showBuildLogic: false, showInferred: true, showExternal: false };
+export const DEFAULT_FILTER: GraphFilter = { scopes: ['main'], showBuildLogic: false, showInferred: true, showExternal: false, showDiBuiltins: false };
 
 export const SCOPE_LABEL: Record<Scope, string> = {
   main: 'Production code',

@@ -48,6 +48,8 @@ export async function analyzeFolderWithCode(dir: string) {
     const lang = codeLang(f.path, f.kind);
     if (lang) facts.push(parseFile(f.path, lang, await f.read()));
   }
+  const { resolveDi } = await import('@/core/di/resolve');
   const { code, diagnostics } = resolveCode(model, facts);
-  return { ...model, code, diagnostics: [...model.diagnostics, ...diagnostics] };
+  const di = resolveDi(model, facts, code);
+  return { ...model, code, di, diagnostics: [...model.diagnostics, ...diagnostics] };
 }

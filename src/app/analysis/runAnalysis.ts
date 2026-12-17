@@ -2,6 +2,7 @@ import type { AnalysisProgress, StageId } from '@/core/analyze';
 import type { FileFacts, Lang } from '@/core/code/facts';
 import type { CodeModel } from '@/core/code/model';
 import { codeLang } from '@/core/code/parseFile';
+import type { DiModel } from '@/core/di/model';
 import type { ProjectSource } from '@/core/fs/types';
 import type { Diagnostic, ProjectModel } from '@/core/model';
 import type { FileKind, ScanOptions } from '@/core/scan/ignore';
@@ -19,6 +20,7 @@ export const STAGES: { id: StageId; label: string }[] = [
   { id: 'gradle', label: 'Reading build scripts' },
   { id: 'parse', label: 'Parsing Java and Kotlin' },
   { id: 'resolve', label: 'Linking classes' },
+  { id: 'di', label: 'Building the dependency-injection graph' },
   { id: 'model', label: 'Building the graphs' },
 ];
 
@@ -141,8 +143,10 @@ export async function runAnalysis(
     // Same order on every run, whatever order the pool finished in.
     facts.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
     const { code, diagnostics } = await main.request<{ code: CodeModel; diagnostics: Diagnostic[] }>({ type: 'resolve', model, facts, parseMs });
+    onProgress({ stage: 'di', done: 0, total: 1, files: counts });
+    const di = await main.request<DiModel>({ type: 'di' });
     onProgress({ stage: 'model', done: 1, total: 1, files: counts });
-    return { ...model, code, diagnostics: [...model.diagnostics, ...diagnostics], stats: { ...model.stats, ms: Math.round(performance.now() - t0) } };
+    return { ...model, code, di, diagnostics: [...model.diagnostics, ...diagnostics], stats: { ...model.stats, ms: Math.round(performance.now() - t0) } };
   } catch (e) {
     signal.throwIfAborted();
     throw e;

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { codeGraph, commonPackagePrefix, levelCounts, moduleCodeUse, packageNodeId } from '@/core/graph/codeGraph';
 import { DEFAULT_FILTER } from '@/core/graph/moduleGraph';
 import type { ProjectModel } from '@/core/model';
-import { createSnapshot, parseSnapshot } from '@/core/snapshot';
+import { SNAPSHOT_VERSION, createSnapshot, parseSnapshot } from '@/core/snapshot';
 import { analyzeFolderWithCode, fixturePath } from '../helpers/analyze';
 
 let model: ProjectModel;
@@ -77,7 +77,7 @@ describe('code view', () => {
 describe('snapshot with code', () => {
   it('round-trips the code graph and rejects broken references', () => {
     const snap = createSnapshot(model, { filter: { ...DEFAULT_FILTER, showExternal: true } });
-    expect(snap.version).toBe(2);
+    expect(snap.version).toBe(SNAPSHOT_VERSION);
     const back = parseSnapshot(JSON.stringify(snap));
     expect(back.model.code!.edges.length).toBe(model.code!.edges.length);
     expect(back.settings.filter.showExternal).toBe(true);
@@ -90,9 +90,13 @@ describe('snapshot with code', () => {
     const v1 = JSON.parse(JSON.stringify(createSnapshot(model, { filter: DEFAULT_FILTER })));
     v1.version = 1;
     delete v1.model.code;
+    delete v1.model.di;
     delete v1.settings.filter.showExternal;
+    delete v1.settings.filter.showDiBuiltins;
     const back = parseSnapshot(JSON.stringify(v1));
     expect(back.model.code).toBeUndefined();
+    expect(back.model.di).toBeUndefined();
     expect(back.settings.filter.showExternal).toBe(false);
+    expect(back.settings.filter.showDiBuiltins).toBe(false);
   });
 });

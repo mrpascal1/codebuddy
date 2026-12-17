@@ -23,6 +23,11 @@ export const KIND_LABEL: Record<ModuleKind, string> = {
   unknown: 'Other',
 };
 
+/** Slot `i` (0–5) of the categorical palette, or neutral grey outside it. */
+export function slotColor(i: number, theme: 'light' | 'dark'): string {
+  return SLOTS[theme][i] ?? (theme === 'light' ? '#8a8a8a' : '#7a7a7a');
+}
+
 export function kindColor(kind: ModuleKind, theme: 'light' | 'dark'): string {
   const i = KIND_ORDER.indexOf(kind);
   return i === -1 ? (theme === 'light' ? '#8a8a8a' : '#7a7a7a') : SLOTS[theme][i]!;

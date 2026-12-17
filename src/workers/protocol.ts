@@ -23,7 +23,9 @@ export type WorkerRequest =
   /** Parse source files sent with their bytes (transferred), reply with their facts. */
   | { id: number; type: 'extract'; files: { path: string; lang: Lang; bytes: ArrayBuffer }[] }
   /** Build the code graph from every file's facts and check module dependencies against it. */
-  | { id: number; type: 'resolve'; model: ProjectModel; facts: FileFacts[]; parseMs: number };
+  | { id: number; type: 'resolve'; model: ProjectModel; facts: FileFacts[]; parseMs: number }
+  /** Build the DI graph from the facts and code graph of the last `resolve` (kept in the worker, not sent again). */
+  | { id: number; type: 'di' };
 
 /** Main thread's answer to a worker's file read: one entry per requested path, bytes or an error message. */
 export type ReadReply = { type: 'read-reply'; readId: number; files: ({ bytes: ArrayBuffer } | { error: string })[] };

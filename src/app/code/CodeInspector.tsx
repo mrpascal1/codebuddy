@@ -8,6 +8,7 @@ import type { CodeClass, CodeEdge, ExternalUse } from '@/core/code/model';
 import { codeIndex, packageNodeId, shortPackage, type CodeIndex, type CodeLink } from '@/core/graph/codeGraph';
 import type { ProjectModel } from '@/core/model';
 import { EvidenceLine, KindDot, SectionTitle } from '@/app/workspace/parts';
+import { ClassDiSection } from '@/app/di/DiInspector';
 
 const KIND_TEXT: Record<string, string> = {
   class: 'Class',
@@ -26,6 +27,8 @@ export interface CodeNav {
   onNode: (id: string) => void;
   onModule: (id: string) => void;
   onFocus: (id: string) => void;
+  /** Open a node of the DI tab, and the bindings the filter shows. */
+  di?: { onNode: (id: string) => void; visible: Set<number> };
 }
 
 /** A group of class-to-class references to one target (class, file or package), expandable to each reference. */
@@ -364,6 +367,7 @@ export function CodeNodeDetails({ model, id, nav }: { model: ProjectModel; id: s
           <ExternalList uses={external} />
         </TabsContent>
       </Tabs>
+      {data.kind === 'c' && nav.di && <ClassDiSection model={model} classIndex={data.classes[0]!} visible={nav.di.visible} onNode={nav.di.onNode} />}
     </div>
   );
 }

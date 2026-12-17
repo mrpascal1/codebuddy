@@ -2,6 +2,8 @@
  * What one Java or Kotlin file says about itself, read from its syntax tree. Kept small: the tree is dropped
  * right after extraction so very large projects fit in memory.
  */
+import type { DiFileFacts } from '@/core/di/facts';
+
 export type Lang = 'java' | 'kotlin';
 
 export type DeclKind = 'class' | 'interface' | 'enum' | 'annotation' | 'object' | 'record' | 'typealias' | 'file';
@@ -65,4 +67,6 @@ export interface FileFacts {
   loc: number;
   /** The parser had to recover from syntax errors; facts may be incomplete. */
   hasErrors: boolean;
+  /** Dependency-injection facts, when the file has any. */
+  di?: DiFileFacts;
 }

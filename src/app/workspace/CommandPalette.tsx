@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Boxes, CircleAlert, Download, Library, Network, Shapes } from 'lucide-react';
+import { Boxes, CircleAlert, Download, Library, Network, Shapes, Syringe } from 'lucide-react';
+import { bindingLabel, bindingNodeId, containerNodeId } from '@/core/graph/diGraph';
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command';
 import type { ProjectModel } from '@/core/model';
 import { KindDot } from './parts';
 
-export type WorkspaceView = 'modules' | 'code' | 'libraries' | 'problems';
+export type WorkspaceView = 'modules' | 'code' | 'di' | 'libraries' | 'problems';
 
 /** Classes are only listed once something is typed, and at most this many. */
 const MAX_CLASSES = 40;
@@ -17,11 +18,13 @@ interface Props {
   onLibrary: (id: string) => void;
   /** A class node id (`c:i`). */
   onClass: (id: string) => void;
+  /** A DI node id (`b:i` binding, `c:id` container). */
+  onDi: (id: string) => void;
   onView: (v: WorkspaceView) => void;
   onExport: () => void;
 }
 
-export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary, onClass, onView, onExport }: Props) {
+export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary, onClass, onDi, onView, onExport }: Props) {
   const [query, setQuery] = useState('');
   const run = (f: () => void) => () => {
     onOpenChange(false);
@@ -37,6 +40,14 @@ export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary,
     });
     return out;
   }, [model, q]);
+  const di = useMemo(() => {
+    const bindings: number[] = [];
+    if (q.length < 2 || !model.di) return { bindings, containers: [] };
+    model.di.bindings.forEach((b, i) => {
+      if (bindings.length < MAX_CLASSES && b.label.toLowerCase().includes(q)) bindings.push(i);
+    });
+    return { bindings, containers: model.di.containers.filter((c) => c.name.toLowerCase().includes(q)).slice(0, MAX_CLASSES) };
+  }, [model, q]);
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange} title="Search" description="Jump to a module, library or view">
       <Command>
@@ -50,11 +61,14 @@ export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary,
             <CommandItem onSelect={run(() => onView('code'))}>
               <Shapes /> Code graph <CommandShortcut>2</CommandShortcut>
             </CommandItem>
+            <CommandItem onSelect={run(() => onView('di'))}>
+              <Syringe /> Dependency injection <CommandShortcut>3</CommandShortcut>
+            </CommandItem>
             <CommandItem onSelect={run(() => onView('libraries'))}>
-              <Library /> Libraries <CommandShortcut>3</CommandShortcut>
+              <Library /> Libraries <CommandShortcut>4</CommandShortcut>
             </CommandItem>
             <CommandItem onSelect={run(() => onView('problems'))}>
-              <CircleAlert /> Problems <CommandShortcut>4</CommandShortcut>
+              <CircleAlert /> Problems <CommandShortcut>5</CommandShortcut>
             </CommandItem>
             <CommandItem onSelect={run(onExport)}>
               <Download /> Save analysis as JSON
@@ -77,6 +91,26 @@ export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary,
                     <Shapes />
                     <span className="font-mono">{c.name}</span>
                     <span className="ml-auto truncate font-mono text-xs text-muted-foreground">{c.package}</span>
+                  </CommandItem>
+                );
+              })}
+            </CommandGroup>
+          )}
+          {di.bindings.length + di.containers.length > 0 && (
+            <CommandGroup heading="Dependency injection">
+              {di.containers.map((c) => (
+                <CommandItem key={c.id} value={`di container ${c.name} ${c.id}`} onSelect={run(() => onDi(containerNodeId(c.id)))}>
+                  <Boxes />
+                  <span className="font-mono">{c.name}</span>
+                </CommandItem>
+              ))}
+              {di.bindings.map((i) => {
+                const b = model.di!.bindings[i]!;
+                return (
+                  <CommandItem key={i} value={`di binding ${b.label} ${b.key} ${i}`} onSelect={run(() => onDi(bindingNodeId(i)))}>
+                    <Syringe />
+                    <span className="font-mono">{bindingLabel(b)}</span>
+                    {b.container && <span className="ml-auto truncate font-mono text-xs text-muted-foreground">{model.di!.containers.find((c) => c.id === b.container)?.name}</span>}
                   </CommandItem>
                 );
               })}

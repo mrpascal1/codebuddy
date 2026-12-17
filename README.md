@@ -12,9 +12,15 @@ Nothing is uploaded and nothing is stored in the browser. Keep results with JSON
 - **Workspace:** module graph (ELK layered layout, grouping by folder, focus on a module's neighbourhood, filters for scope / build type / flavor / build logic), module tree, inspector, libraries table with version conflicts, ⌘K / Ctrl K search, light and dark themes.
 - **Code graph (Java and Kotlin):** every type name written in the code becomes a reference: supertypes, constructor parameters, fields, signatures, generics, annotations, and names used in bodies (`Foo()`, `Foo.bar()`, `Foo::class`, casts), plus imported top-level and extension functions. Names are resolved through imports (including aliases and wildcards), the same package, nested classes and fully qualified names, and matched to the right module, source set and flavor. The **Code** tab shows packages, files or classes (nested classes fold into their outer class), grouped by module, with focus, scope and evidence for every reference. Classes from outside the project are listed by package and can be drawn as grey nodes; CodeBuddy doesn't guess which library they come from.
 - **Code vs. build checks:** a module using another module's classes without declaring a dependency on it (including "only gets it through the api dependency of X"), and module dependencies that no Java or Kotlin code uses (marked *possibly unused*: XML layouts, resources, reflection and dependency injection alone aren't checked).
-- **Save / open:** *Save analysis as JSON* stores the model, the code graph and filters; *Open saved analysis* (or drop the `.json` on the home screen) reopens it without the project folder.
+- **Dependency injection (Dagger 2, Hilt, Koin):** the **DI** tab has two levels. *Containers* shows Hilt components (nested Singleton → ActivityRetained → ViewModel / Activity → Fragment …), Dagger `@Component` / `@Subcomponent`, Dagger and Hilt modules, Koin modules, scopes and `startKoin` / `@KoinApplication`, linked by how they are declared (installed in, includes, replaces, loads) and by what their bindings need from each other. *Bindings* shows each provided type (keyed by type and qualifier) and each injection site, drawn inside its container, with an arrow to whatever provides each need.
+  - Dagger / Hilt: `@Inject` constructors and members, `@Provides`, `@Binds`, `@BindsInstance`, `@BindsOptionalOf`, multibindings (`@IntoSet`, `@IntoMap` with map keys, `@ElementsIntoSet`, `@Multibinds`), `@AssistedInject` / `@AssistedFactory`, `@HiltViewModel`, `@HiltWorker`, `@EntryPoint`, `@AndroidEntryPoint`, `@HiltAndroidApp`, `@DefineComponent`, `@TestInstallIn`, qualifiers (`@Named` and custom), `Provider<T>` / `Lazy<T>`.
+  - Koin: `module { }` with `single` / `factory` / `scoped` / `viewModel` / `worker` / `fragment` and their `…Of(::Class)` forms, `bind` / `binds`, `named(…)`, `scope<T> { }`, `includes(…)`, `startKoin { modules(…) }`, lookups (`get()`, `inject()`, `by viewModel()`, `koinViewModel()`, `koinInject()`), and Koin Annotations (`@Module`, `@ComponentScan`, `@Configuration`, `@Single`, `@Factory`, `@KoinViewModel`, `@KoinWorker`, `@InjectedParam`).
+  - JSR-330 annotations (`@Inject`, `@Singleton`, `@Named`) count for the framework the Gradle module depends on; when it has both or neither, the class counts for both and is marked *inferred*.
+  - Needs nothing provides are drawn as dashed *no provider found* nodes and explained in the inspector. Types the framework provides (Hilt's `@ApplicationContext Context`, `SavedStateHandle`, Koin's `androidContext()` …) are never counted as missing and are drawn only with the *Framework-provided types* filter. The view follows the source-set, flavor and build-type filter; `@TestInstallIn` modules appear only when test code is shown.
+  - The module-dependency inspector lists the injections behind each module arrow, and the class inspector in the Code tab lists what a class provides and receives, with a jump to the DI tab.
+- **Save / open:** *Save analysis as JSON* stores the model, the code graph, the DI graph and filters; *Open saved analysis* (or drop the `.json` on the home screen) reopens it without the project folder.
 
-Dependency-injection graphs come in the next milestone.
+Shortcuts: `1` Modules, `2` Code, `3` DI, `4` Libraries, `5` Problems, `⌘K` / `Ctrl K` search, `Esc` clears focus or selection.
 
 ## Use
 ```bash
@@ -43,7 +49,9 @@ Chrome/Edge use the native folder picker and can re-scan in place. Firefox/Safar
 ## Layout
 - `src/core/` — analysis, pure TypeScript, no DOM (runs in workers and in Node tests)
   - `gradle/` — Kotlin DSL and Groovy readers into one IR (`ir.ts`), the script interpreter (`script.ts`), and the project assembler (`analyze.ts`)
-  - `graph/` — what the module graph shows (filters, variants, focus)
+  - `code/` — Java and Kotlin fact extraction and name resolution
+  - `di/` — Dagger / Hilt / Koin fact extraction (`extract.ts`) and the binding resolver (`resolve.ts`)
+  - `graph/` — what each view shows (module, code and DI graphs; filters, variants, focus)
   - `snapshot.ts` — the saved-analysis JSON format
 - `src/workers/` — analysis worker and its protocol
 - `src/app/` — React UI (shadcn/ui, Tailwind): `views/` screens, `workspace/` panels, `graph/` canvas and palette

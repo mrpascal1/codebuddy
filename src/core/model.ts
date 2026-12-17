@@ -1,4 +1,5 @@
 import type { CodeModel } from './code/model';
+import type { DiModel } from './di/model';
 import type { ConfigInfo } from './gradle/config';
 
 /** Where a fact was read from. `line` is 1-based; `text` is the statement, whitespace collapsed. */
@@ -156,6 +157,8 @@ export interface ProjectModel {
   diagnostics: Diagnostic[];
   /** Java/Kotlin class graph. Absent in snapshots saved before it existed. */
   code?: CodeModel;
+  /** Dependency-injection graph (Dagger/Hilt, Koin). Absent in snapshots saved before it existed. */
+  di?: DiModel;
   stats: {
     files: Record<string, number>;
     buildFilesRead: number;

@@ -8,6 +8,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { moduleCodeUse, type CodeLink } from '@/core/graph/codeGraph';
 import { edgesOf, libraryUsage, type ModuleLink } from '@/core/graph/moduleGraph';
 import { CodeLinkDetails, CodeNodeDetails, ModuleLinkCodeUse, type CodeNav } from '@/app/code/CodeInspector';
+import { DiLinkDetails, DiNodeDetails, ModuleLinkDiUse, type DiNav } from '@/app/di/DiInspector';
+import type { DiLink } from '@/core/graph/diGraph';
 import type { DependencyEdge, Module, ProjectModel } from '@/core/model';
 import { EdgeRow, EvidenceLine, KindBadge, SectionTitle, ViaChain } from './parts';
 
@@ -20,6 +22,9 @@ export type Selection =
   /** A node of the code view: `p:` package, `f:` file, `c:` class, `x:` outside package. */
   | { type: 'code'; id: string }
   | { type: 'code-link'; id: string }
+  /** A node of the DI view: `c:` container, `b:` binding, `m:` missing type, `n:` framework-provided type. */
+  | { type: 'di'; id: string }
+  | { type: 'di-link'; id: string }
   | null;
 
 interface Props {
@@ -29,6 +34,9 @@ interface Props {
   codeLinks: Map<string, CodeLink>;
   codeLabel: (id: string) => string;
   codeNav: CodeNav;
+  diLinks: Map<string, DiLink>;
+  diLabel: (id: string) => string;
+  diNav: DiNav;
   onSelect: (s: Selection) => void;
   onFocus: (id: string) => void;
   /** Open the Code tab on a module. */
@@ -36,7 +44,7 @@ interface Props {
   onClose: () => void;
 }
 
-export function Inspector({ model, selection, links, codeLinks, codeLabel, codeNav, onSelect, onFocus, onShowCode, onClose }: Props) {
+export function Inspector({ model, selection, links, codeLinks, codeLabel, codeNav, diLinks, diLabel, diNav, onSelect, onFocus, onShowCode, onClose }: Props) {
   const modules = useMemo(() => new Map(model.modules.map((m) => [m.id, m])), [model]);
   const body = (() => {
     if (!selection) return <Nothing />;
@@ -46,7 +54,9 @@ export function Inspector({ model, selection, links, codeLinks, codeLabel, codeN
     }
     if (selection.type === 'code') return <CodeNodeDetails key={selection.id} model={model} id={selection.id} nav={codeNav} />;
     if (selection.type === 'code-link') return <CodeLinkDetails model={model} link={codeLinks.get(selection.id)} label={codeLabel} nav={codeNav} />;
-    if (selection.type === 'link') return <LinkDetails model={model} id={selection.id} links={links} modules={modules} onSelect={onSelect} onNode={codeNav.onNode} />;
+    if (selection.type === 'di') return <DiNodeDetails key={selection.id} model={model} id={selection.id} nav={diNav} />;
+    if (selection.type === 'di-link') return <DiLinkDetails model={model} link={diLinks.get(selection.id)} label={diLabel} nav={diNav} />;
+    if (selection.type === 'link') return <LinkDetails model={model} id={selection.id} links={links} modules={modules} onSelect={onSelect} onNode={codeNav.onNode} diNav={diNav} />;
     return <LibraryDetails model={model} id={selection.id} modules={modules} onSelect={onSelect} />;
   })();
   return (
@@ -266,6 +276,7 @@ function LinkDetails({
   modules,
   onSelect,
   onNode,
+  diNav,
 }: {
   model: ProjectModel;
   id: string;
@@ -273,6 +284,7 @@ function LinkDetails({
   modules: Map<string, Module>;
   onSelect: (s: Selection) => void;
   onNode: (id: string) => void;
+  diNav: DiNav;
 }) {
   const link = links.get(id);
   const [from, to] = link ? [link.from, link.to] : id.slice(2).split('->');
@@ -305,6 +317,7 @@ function LinkDetails({
         ))}
       </ul>
       {model.code && <ModuleLinkCodeUse model={model} edges={codeUse} from={from!} to={to!} onNode={onNode} />}
+      {model.di && <ModuleLinkDiUse model={model} from={from!} to={to!} visible={diNav.visible} onNode={diNav.onNode} />}
     </div>
   );
 }

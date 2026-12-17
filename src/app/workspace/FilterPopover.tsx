@@ -20,7 +20,8 @@ export function FilterPopover({ filter, onChange, choices }: { filter: GraphFilt
     !!filter.flavor ||
     filter.showBuildLogic !== DEFAULT_FILTER.showBuildLogic ||
     filter.showInferred !== DEFAULT_FILTER.showInferred ||
-    filter.showExternal !== DEFAULT_FILTER.showExternal;
+    filter.showExternal !== DEFAULT_FILTER.showExternal ||
+    filter.showDiBuiltins !== DEFAULT_FILTER.showDiBuiltins;
   const toggleScope = (s: Scope, on: boolean) => {
     const scopes = on ? [...filter.scopes, s] : filter.scopes.filter((x) => x !== s);
     if (scopes.length) onChange({ ...filter, scopes });
@@ -73,6 +74,13 @@ export function FilterPopover({ filter, onChange, choices }: { filter: GraphFilt
               <span className="text-xs text-muted-foreground">Code view: libraries, JDK and Android packages the code uses</span>
             </Label>
             <Switch id="show-external" checked={filter.showExternal} onCheckedChange={(v) => onChange({ ...filter, showExternal: v })} data-testid="show-external" />
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="show-di-builtins" className="flex-col items-start gap-0.5 font-normal">
+              Framework-provided types
+              <span className="text-xs text-muted-foreground">DI view: types Hilt or Koin provide, like Context</span>
+            </Label>
+            <Switch id="show-di-builtins" checked={filter.showDiBuiltins} onCheckedChange={(v) => onChange({ ...filter, showDiBuiltins: v })} data-testid="show-di-builtins" />
           </div>
         </div>
         {changed && (

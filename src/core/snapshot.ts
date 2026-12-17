@@ -6,8 +6,11 @@ import type { ProjectModel } from './model';
  * (later) architecture rules are kept between visits.
  */
 export const SNAPSHOT_FORMAT = 'codebuddy-snapshot';
-/** 2 added the Java/Kotlin code graph (`model.code`); version 1 files still open, without it. */
-export const SNAPSHOT_VERSION = 2;
+/**
+ * 2 added the Java/Kotlin code graph (`model.code`), 3 the dependency-injection graph (`model.di`). Older files still
+ * open, without what came later.
+ */
+export const SNAPSHOT_VERSION = 3;
 
 export interface SnapshotSettings {
   filter: GraphFilter;
@@ -56,6 +59,7 @@ export function parseSnapshot(text: string): Snapshot {
     if (!ids.has(e.from)) throw new SnapshotError('The snapshot is damaged: a dependency starts at an unknown module.');
   }
   if (model.code !== undefined) checkCode(model.code, ids);
+  if (model.di !== undefined) checkDi(model.di, model.code);
   const settings = isObj(data.settings) ? data.settings : {};
   const filter = { ...DEFAULT_FILTER, ...(isObj(settings.filter) ? (settings.filter as Partial<GraphFilter>) : {}) };
   return {
@@ -79,4 +83,25 @@ function checkCode(code: unknown, moduleIds: Set<unknown>) {
     if (typeof e.from !== 'number' || typeof e.to !== 'number' || !classes[e.from] || !classes[e.to]) throw damaged('has a reference that points nowhere');
   }
   if (!isObj(code.stats)) throw damaged('is incomplete');
+}
+
+function checkDi(di: unknown, code: unknown) {
+  const damaged = (what: string) => new SnapshotError(`The snapshot is damaged: the dependency-injection graph ${what}.`);
+  if (!isObj(code)) throw damaged('has no code graph to point into');
+  if (!isObj(di) || !Array.isArray(di.containers) || !Array.isArray(di.bindings) || !isObj(di.stats)) throw damaged('is incomplete');
+  const files = (code.files as unknown[]).length;
+  const ids = new Set((di.containers as { id?: unknown }[]).map((c) => c.id));
+  for (const c of di.containers as { id?: unknown; parent?: unknown; links?: unknown }[]) {
+    if (typeof c.id !== 'string' || !Array.isArray(c.links)) throw damaged('has a container without an id');
+    if (c.parent !== undefined && !ids.has(c.parent)) throw damaged('has a container inside one that does not exist');
+    for (const l of c.links as { to?: unknown }[]) if (!ids.has(l.to)) throw damaged('has a link that points nowhere');
+  }
+  const n = (di.bindings as unknown[]).length;
+  for (const b of di.bindings as { file?: unknown; container?: unknown; needs?: unknown }[]) {
+    if (typeof b.file !== 'number' || b.file >= files || !Array.isArray(b.needs)) throw damaged('has a binding that points nowhere');
+    if (b.container !== undefined && !ids.has(b.container)) throw damaged('has a binding in a container that does not exist');
+    for (const nd of b.needs as { targets?: unknown }[]) {
+      if (!Array.isArray(nd.targets) || nd.targets.some((t) => typeof t !== 'number' || t >= n)) throw damaged('has a need that points nowhere');
+    }
+  }
 }
