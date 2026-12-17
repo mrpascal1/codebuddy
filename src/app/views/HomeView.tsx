@@ -68,9 +68,11 @@ export function HomeView({ options, onOptionsChange, onOpen, onSnapshot, onAbout
       .catch((err) => toast.error('Could not open the dropped folder', { description: String(err) }));
   };
 
+  // Auto margins (not items-center) centre the content when it fits and let it scroll
+  // from the very top when the window is shorter than it.
   return (
-    <main className="flex flex-1 items-center justify-center overflow-auto p-6">
-      <div className="w-full max-w-2xl">
+    <main className="flex flex-1 overflow-auto p-6">
+      <div className="m-auto w-full max-w-2xl">
         <div className="mb-8 flex flex-col items-center text-center">
           <Logo className="mb-4 size-12" />
           <h1 className="text-3xl font-semibold tracking-tight">Map your Android project</h1>

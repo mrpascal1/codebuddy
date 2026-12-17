@@ -59,8 +59,8 @@ export function AnalyzingView({ source, options, onDone, onCancel }: Props) {
 
   if (state.phase === 'error') {
     return (
-      <main className="flex flex-1 items-center justify-center p-6" data-testid="analysis-error">
-        <Card className="w-full max-w-lg">
+      <main className="flex flex-1 overflow-auto p-6" data-testid="analysis-error">
+        <Card className="m-auto w-full max-w-lg">
           <CardHeader>
             <CardTitle>Analysis failed</CardTitle>
             <CardDescription className="font-mono">{source.name}</CardDescription>
@@ -91,8 +91,8 @@ export function AnalyzingView({ source, options, onDone, onCancel }: Props) {
   const totalFiles = counts.reduce((a, [, n]) => a + n, 0);
 
   return (
-    <main className="flex flex-1 items-center justify-center p-6" data-testid="analyzing">
-      <Card className="w-full max-w-lg">
+    <main className="flex flex-1 overflow-auto p-6" data-testid="analyzing">
+      <Card className="m-auto w-full max-w-lg">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Loader2 className="size-4 animate-spin text-muted-foreground" /> Analyzing <span className="font-mono">{source.name}</span>
