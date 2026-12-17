@@ -6,7 +6,8 @@ import type { ProjectModel } from './model';
  * (later) architecture rules are kept between visits.
  */
 export const SNAPSHOT_FORMAT = 'codebuddy-snapshot';
-export const SNAPSHOT_VERSION = 1;
+/** 2 added the Java/Kotlin code graph (`model.code`); version 1 files still open, without it. */
+export const SNAPSHOT_VERSION = 2;
 
 export interface SnapshotSettings {
   filter: GraphFilter;
@@ -54,6 +55,7 @@ export function parseSnapshot(text: string): Snapshot {
   for (const e of model.edges as { from?: unknown }[]) {
     if (!ids.has(e.from)) throw new SnapshotError('The snapshot is damaged: a dependency starts at an unknown module.');
   }
+  if (model.code !== undefined) checkCode(model.code, ids);
   const settings = isObj(data.settings) ? data.settings : {};
   const filter = { ...DEFAULT_FILTER, ...(isObj(settings.filter) ? (settings.filter as Partial<GraphFilter>) : {}) };
   return {
@@ -63,4 +65,18 @@ export function parseSnapshot(text: string): Snapshot {
     model: model as unknown as ProjectModel,
     settings: { filter },
   };
+}
+
+function checkCode(code: unknown, moduleIds: Set<unknown>) {
+  const damaged = (what: string) => new SnapshotError(`The snapshot is damaged: the code graph ${what}.`);
+  if (!isObj(code) || !Array.isArray(code.files) || !Array.isArray(code.classes) || !Array.isArray(code.edges)) throw damaged('is incomplete');
+  const files = code.files.length;
+  const classes = code.classes as { file?: unknown; module?: unknown; external?: unknown }[];
+  for (const c of classes) {
+    if (typeof c.file !== 'number' || c.file >= files || !moduleIds.has(c.module) || !Array.isArray(c.external)) throw damaged('has a class that points nowhere');
+  }
+  for (const e of code.edges as { from?: unknown; to?: unknown }[]) {
+    if (typeof e.from !== 'number' || typeof e.to !== 'number' || !classes[e.from] || !classes[e.to]) throw damaged('has a reference that points nowhere');
+  }
+  if (!isObj(code.stats)) throw damaged('is incomplete');
 }

@@ -47,7 +47,7 @@ export function ProblemsView({ model, onSelectModule }: { model: ProjectModel; o
             );
           })}
         </ToggleGroup>
-        <p className="ml-auto hidden text-xs text-muted-foreground lg:block">CodeBuddy reads build files without running Gradle; these are the places where that was not enough.</p>
+        <p className="ml-auto hidden text-xs text-muted-foreground lg:block">Where the code and the build files disagree, and where reading build files without running Gradle was not enough.</p>
       </div>
       <ScrollArea className="min-h-0 flex-1">
         <ul className="divide-y">

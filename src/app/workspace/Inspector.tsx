@@ -1,34 +1,52 @@
 import { useMemo } from 'react';
-import { ArrowRight, Crosshair, MousePointerClick, X } from 'lucide-react';
+import { ArrowRight, Crosshair, MousePointerClick, Shapes, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { moduleCodeUse, type CodeLink } from '@/core/graph/codeGraph';
 import { edgesOf, libraryUsage, type ModuleLink } from '@/core/graph/moduleGraph';
+import { CodeLinkDetails, CodeNodeDetails, ModuleLinkCodeUse, type CodeNav } from '@/app/code/CodeInspector';
 import type { DependencyEdge, Module, ProjectModel } from '@/core/model';
 import { EdgeRow, EvidenceLine, KindBadge, SectionTitle, ViaChain } from './parts';
 
-export type Selection = { type: 'module'; id: string } | { type: 'link'; id: string } | { type: 'library'; id: string } | null;
+const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+export type Selection =
+  | { type: 'module'; id: string }
+  | { type: 'link'; id: string }
+  | { type: 'library'; id: string }
+  /** A node of the code view: `p:` package, `f:` file, `c:` class, `x:` outside package. */
+  | { type: 'code'; id: string }
+  | { type: 'code-link'; id: string }
+  | null;
 
 interface Props {
   model: ProjectModel;
   selection: Selection;
   links: Map<string, ModuleLink>;
+  codeLinks: Map<string, CodeLink>;
+  codeLabel: (id: string) => string;
+  codeNav: CodeNav;
   onSelect: (s: Selection) => void;
   onFocus: (id: string) => void;
+  /** Open the Code tab on a module. */
+  onShowCode: (moduleId: string) => void;
   onClose: () => void;
 }
 
-export function Inspector({ model, selection, links, onSelect, onFocus, onClose }: Props) {
+export function Inspector({ model, selection, links, codeLinks, codeLabel, codeNav, onSelect, onFocus, onShowCode, onClose }: Props) {
   const modules = useMemo(() => new Map(model.modules.map((m) => [m.id, m])), [model]);
   const body = (() => {
     if (!selection) return <Nothing />;
     if (selection.type === 'module') {
       const m = modules.get(selection.id);
-      return m ? <ModuleDetails model={model} m={m} modules={modules} onSelect={onSelect} onFocus={onFocus} /> : <Nothing />;
+      return m ? <ModuleDetails model={model} m={m} modules={modules} onSelect={onSelect} onFocus={onFocus} onShowCode={onShowCode} /> : <Nothing />;
     }
-    if (selection.type === 'link') return <LinkDetails model={model} id={selection.id} links={links} modules={modules} onSelect={onSelect} />;
+    if (selection.type === 'code') return <CodeNodeDetails key={selection.id} model={model} id={selection.id} nav={codeNav} />;
+    if (selection.type === 'code-link') return <CodeLinkDetails model={model} link={codeLinks.get(selection.id)} label={codeLabel} nav={codeNav} />;
+    if (selection.type === 'link') return <LinkDetails model={model} id={selection.id} links={links} modules={modules} onSelect={onSelect} onNode={codeNav.onNode} />;
     return <LibraryDetails model={model} id={selection.id} modules={modules} onSelect={onSelect} />;
   })();
   return (
@@ -56,7 +74,7 @@ function Nothing() {
           <MousePointerClick />
         </EmptyMedia>
         <EmptyTitle>Nothing selected</EmptyTitle>
-        <EmptyDescription>Select a module or an arrow in the graph, or pick one from the list, to see why each dependency exists.</EmptyDescription>
+        <EmptyDescription>Select a module, class or arrow in the graph, or pick one from the list, to see why each dependency exists.</EmptyDescription>
       </EmptyHeader>
     </Empty>
   );
@@ -82,14 +100,22 @@ function ModuleDetails({
   modules,
   onSelect,
   onFocus,
+  onShowCode,
 }: {
   model: ProjectModel;
   m: Module;
   modules: Map<string, Module>;
   onSelect: (s: Selection) => void;
   onFocus: (id: string) => void;
+  onShowCode: (id: string) => void;
 }) {
   const e = useMemo(() => edgesOf(model, m.id), [model, m.id]);
+  const code = useMemo(() => {
+    if (!model.code) return undefined;
+    const files = model.code.files.filter((f) => f.module === m.id);
+    const classes = model.code.classes.filter((c) => c.module === m.id && c.file >= 0).length;
+    return { files: files.length, classes, loc: files.reduce((n, f) => n + f.loc, 0) };
+  }, [model, m.id]);
   const flavors = m.flavors.map((f) => (f.dimension ? `${f.name} (${f.dimension})` : f.name));
   return (
     <div className="space-y-5" data-testid="module-details" data-module={m.id}>
@@ -104,9 +130,16 @@ function ModuleDetails({
             </Badge>
           )}
         </div>
-        <Button variant="outline" size="sm" className="mt-3" onClick={() => onFocus(m.id)}>
-          <Crosshair data-icon="inline-start" /> Focus graph on this module
-        </Button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => onFocus(m.id)}>
+            <Crosshair data-icon="inline-start" /> Focus graph on this module
+          </Button>
+          {code && code.files > 0 && (
+            <Button variant="outline" size="sm" onClick={() => onShowCode(m.id)} data-testid="show-module-code">
+              <Shapes data-icon="inline-start" /> Show its code
+            </Button>
+          )}
+        </div>
       </div>
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
@@ -127,6 +160,11 @@ function ModuleDetails({
         {flavors.length > 0 && <Fact label="Flavors">{flavors.join(', ')}</Fact>}
         {m.kmpTargets.length > 0 && <Fact label="KMP targets">{m.kmpTargets.join(', ')}</Fact>}
         {m.sourceSets.length > 0 && <Fact label="Source sets">{m.sourceSets.join(', ')}</Fact>}
+        {code && (
+          <Fact label="Code">
+            {count(code.files, 'file')} · {count(code.classes, 'class', 'classes')} · {count(code.loc, 'line')}
+          </Fact>
+        )}
       </dl>
 
       <Tabs defaultValue="deps">
@@ -227,16 +265,19 @@ function LinkDetails({
   links,
   modules,
   onSelect,
+  onNode,
 }: {
   model: ProjectModel;
   id: string;
   links: Map<string, ModuleLink>;
   modules: Map<string, Module>;
   onSelect: (s: Selection) => void;
+  onNode: (id: string) => void;
 }) {
   const link = links.get(id);
   const [from, to] = link ? [link.from, link.to] : id.slice(2).split('->');
   const edges = link?.edges ?? model.edges.filter((e) => e.from === from && e.to === to);
+  const codeUse = useMemo(() => moduleCodeUse(model, from!, to!), [model, from, to]);
   return (
     <div className="space-y-4" data-testid="link-details">
       <div className="flex flex-wrap items-center gap-2 font-mono text-sm font-semibold">
@@ -263,6 +304,7 @@ function LinkDetails({
           </li>
         ))}
       </ul>
+      {model.code && <ModuleLinkCodeUse model={model} edges={codeUse} from={from!} to={to!} onNode={onNode} />}
     </div>
   );
 }

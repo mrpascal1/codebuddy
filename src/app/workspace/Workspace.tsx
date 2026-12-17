@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CircleAlert, Crosshair, Download, Ellipsis, FolderOpen, Library, Network, RefreshCw, Search, X } from 'lucide-react';
+import { CircleAlert, Crosshair, Download, Ellipsis, FolderOpen, Library, Network, RefreshCw, Search, Shapes, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -7,10 +7,13 @@ import { Kbd } from '@/components/ui/kbd';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { codeGraph, codeIndex, levelCounts, packageNodeId, shortPackage, type CodeLevel, type CodeScope, type FocusSpec } from '@/core/graph/codeGraph';
 import { buildLogicIds, moduleGraph, variantChoices, type GraphFilter } from '@/core/graph/moduleGraph';
 import type { ProjectModel } from '@/core/model';
 import { createSnapshot, snapshotFileName } from '@/core/snapshot';
 import { ModuleGraphCanvas } from '@/app/graph/ModuleGraphCanvas';
+import { CodeTree } from '@/app/code/CodeTree';
+import { CodeView } from '@/app/code/CodeView';
 import { CommandPalette, type WorkspaceView } from './CommandPalette';
 import { FilterPopover } from './FilterPopover';
 import { GraphLegend } from './GraphLegend';
@@ -19,7 +22,7 @@ import { LibrariesView } from './LibrariesView';
 import { ModuleTree } from './ModuleTree';
 import { ProblemsView } from './ProblemsView';
 
-type Focus = { id: string; depth: number; direction: 'both' | 'dependencies' | 'dependents' };
+type Focus = FocusSpec;
 
 interface Props {
   model: ProjectModel;
@@ -36,11 +39,34 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
   const [selection, setSelection] = useState<Selection>(null);
   const [focus, setFocus] = useState<Focus | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [codeLevel, setCodeLevel] = useState<CodeLevel>('package');
+  const [codeScope, setCodeScope] = useState<CodeScope | undefined>(undefined);
+  const [codeFocus, setCodeFocus] = useState<Focus | null>(null);
 
   const choices = useMemo(() => variantChoices(model), [model]);
   const graph = useMemo(() => moduleGraph(model, filter, focus ?? undefined), [model, filter, focus]);
   const links = useMemo(() => new Map(graph.links.map((l) => [l.id, l])), [graph]);
+  const code = useMemo(() => codeGraph(model, filter, codeLevel, codeScope, codeFocus ?? undefined), [model, filter, codeLevel, codeScope, codeFocus]);
+  const codeLinks = useMemo(() => new Map(code.links.map((l) => [l.id, l])), [code]);
+  const counts = useMemo(() => levelCounts(model, filter), [model, filter]);
   const problemCount = model.diagnostics.filter((d) => d.severity !== 'info').length;
+
+  const codeLabel = useCallback(
+    (id: string) => {
+      const n = code.nodes.find((x) => x.id === id);
+      if (n) return n.label;
+      const idx = codeIndex(model);
+      if (!idx) return id;
+      if (id.startsWith('c:')) return idx.code.classes[Number(id.slice(2))]?.name ?? id;
+      if (id.startsWith('f:')) {
+        const p = idx.code.files[Number(id.slice(2))]?.path ?? id;
+        return p.slice(p.lastIndexOf('/') + 1);
+      }
+      if (id.startsWith('p:')) return shortPackage(idx, id.slice(id.indexOf('|') + 1));
+      return id.slice(2) || 'Unknown package';
+    },
+    [code, model],
+  );
 
   const exportSnapshot = useCallback(() => {
     const blob = new Blob([JSON.stringify(createSnapshot(model, { filter }), null, 1)], { type: 'application/json' });
@@ -57,6 +83,47 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
     setView('modules');
   }, []);
 
+  /** Shows a code node: switches to its level and narrows the view to its package so it is drawn. */
+  const openCodeNode = useCallback(
+    (id: string) => {
+      const idx = codeIndex(model);
+      setView('code');
+      setSelection({ type: 'code', id });
+      if (!idx || id.startsWith('x:')) return;
+      // Keep the current focus when the node is already part of it.
+      if (codeFocus && code.nodes.some((n) => n.id === id)) return;
+      setCodeFocus(null);
+      if (id.startsWith('p:')) {
+        setCodeLevel('package');
+        setCodeScope(undefined);
+        return;
+      }
+      const c = id.startsWith('c:') ? idx.code.classes[Number(id.slice(2))] : idx.code.classes[idx.classesOfFile[Number(id.slice(2))]?.[0] ?? -1];
+      const file = id.startsWith('f:') ? idx.code.files[Number(id.slice(2))] : undefined;
+      setCodeLevel(id.startsWith('c:') ? 'class' : 'file');
+      if (c) setCodeScope({ module: c.module, package: c.package });
+      else if (file) setCodeScope({ module: file.module, package: file.package });
+    },
+    [model, code, codeFocus],
+  );
+
+  const showModuleCode = useCallback((moduleId: string) => {
+    setView('code');
+    setCodeFocus(null);
+    setCodeScope({ module: moduleId });
+    setSelection({ type: 'module', id: moduleId });
+  }, []);
+
+  const changeLevel = useCallback(
+    (l: CodeLevel) => {
+      setCodeLevel(l);
+      // A focused node belongs to one level; carry the focus over only when it maps cleanly.
+      setCodeFocus(null);
+      if (selection?.type === 'code' || selection?.type === 'code-link') setSelection(null);
+    },
+    [selection],
+  );
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -68,16 +135,18 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
       if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.closest('[role="dialog"],[role="listbox"],[role="menu"]'))) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === '1') setView('modules');
-      else if (e.key === '2') setView('libraries');
-      else if (e.key === '3') setView('problems');
+      else if (e.key === '2') setView('code');
+      else if (e.key === '3') setView('libraries');
+      else if (e.key === '4') setView('problems');
       else if (e.key === 'Escape') {
-        if (focus) setFocus(null);
+        if (view === 'code' && codeFocus) setCodeFocus(null);
+        else if (view === 'modules' && focus) setFocus(null);
         else setSelection(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [focus]);
+  }, [focus, codeFocus, view]);
 
   // "Modules" means project modules everywhere in the UI: not root projects, not build-logic builds.
   const logic = useMemo(() => buildLogicIds(model), [model]);
@@ -100,6 +169,9 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
           <TabsList>
             <TabsTrigger value="modules" data-testid="tab-modules">
               <Network /> Modules
+            </TabsTrigger>
+            <TabsTrigger value="code" data-testid="tab-code">
+              <Shapes /> Code
             </TabsTrigger>
             <TabsTrigger value="libraries" data-testid="tab-libraries">
               <Library /> Libraries
@@ -146,7 +218,27 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
 
       <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
         <ResizablePanel defaultSize="20" minSize="180px" maxSize="40">
-          <ModuleTree model={model} selectedId={selection?.type === 'module' ? selection.id : undefined} onSelect={selectModule} />
+          {view === 'code' ? (
+            <CodeTree
+              model={model}
+              level={codeLevel}
+              selectedId={selection?.type === 'code' ? selection.id : undefined}
+              onModule={(id) => {
+                setCodeFocus(null);
+                setCodeScope({ module: id });
+              }}
+              onPackage={(module, pkg) => {
+                setCodeFocus(null);
+                if (codeLevel === 'package') {
+                  setCodeScope(undefined);
+                  setSelection({ type: 'code', id: packageNodeId(module, pkg) });
+                } else setCodeScope({ module, package: pkg });
+              }}
+              onNode={openCodeNode}
+            />
+          ) : (
+            <ModuleTree model={model} selectedId={selection?.type === 'module' ? selection.id : undefined} onSelect={selectModule} />
+          )}
         </ResizablePanel>
         <ResizableHandle />
         <ResizablePanel defaultSize="54" minSize="30">
@@ -154,13 +246,34 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
             {view === 'modules' && (
               <>
                 {graph.modules.length ? (
-                  <ModuleGraphCanvas view={graph} selection={selection?.type === 'library' ? null : selection} onSelect={setSelection} onFocus={(id) => setFocus({ id, depth: 1, direction: 'both' })} />
+                  <ModuleGraphCanvas
+                    view={graph}
+                    selection={selection?.type === 'module' || selection?.type === 'link' ? selection : null}
+                    onSelect={setSelection}
+                    onFocus={(id) => setFocus({ id, depth: 1, direction: 'both' })}
+                  />
                 ) : (
                   <div className="flex size-full items-center justify-center p-8 text-center text-sm text-muted-foreground">No modules to show with the current filters.</div>
                 )}
                 {focus && <FocusBar focus={focus} onChange={setFocus} label={model.modules.find((m) => m.id === focus.id)?.path ?? focus.id} />}
                 <GraphLegend modules={graph.modules} />
               </>
+            )}
+            {view === 'code' && (
+              <CodeView
+                model={model}
+                view={code}
+                level={codeLevel}
+                counts={counts}
+                onLevel={changeLevel}
+                scope={codeFocus ? undefined : codeScope}
+                onScope={setCodeScope}
+                selection={selection}
+                onSelect={setSelection}
+                onFocus={(id) => setCodeFocus({ id, depth: 1, direction: 'both' })}
+              >
+                {codeFocus && <FocusBar focus={codeFocus} onChange={setCodeFocus} label={codeLabel(codeFocus.id)} />}
+              </CodeView>
             )}
             {view === 'libraries' && (
               <LibrariesView model={model} selectedId={selection?.type === 'library' ? selection.id : undefined} showBuildLogic={filter.showBuildLogic} onSelect={(id) => setSelection({ type: 'library', id })} />
@@ -170,10 +283,32 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
         </ResizablePanel>
         <ResizableHandle />
         <ResizablePanel defaultSize="26" minSize="240px" maxSize="50">
-          <Inspector model={model} selection={selection} links={links} onSelect={(s) => (s?.type === 'module' ? selectModule(s.id) : setSelection(s))} onFocus={(id) => {
-            setFocus({ id, depth: 1, direction: 'both' });
-            setView('modules');
-          }} onClose={() => setSelection(null)} />
+          <Inspector
+            model={model}
+            selection={selection}
+            links={links}
+            codeLinks={codeLinks}
+            codeLabel={codeLabel}
+            codeNav={{
+              onNode: openCodeNode,
+              onModule: selectModule,
+              onFocus: (id) => {
+                setView('code');
+                if (id.startsWith('c:')) setCodeLevel('class');
+                else if (id.startsWith('f:')) setCodeLevel('file');
+                else if (id.startsWith('p:')) setCodeLevel('package');
+                setCodeFocus({ id, depth: 1, direction: 'both' });
+                setSelection({ type: 'code', id });
+              },
+            }}
+            onSelect={(s) => (s?.type === 'module' ? selectModule(s.id) : setSelection(s))}
+            onFocus={(id) => {
+              setFocus({ id, depth: 1, direction: 'both' });
+              setView('modules');
+            }}
+            onShowCode={showModuleCode}
+            onClose={() => setSelection(null)}
+          />
         </ResizablePanel>
       </ResizablePanelGroup>
 
@@ -183,6 +318,11 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
         <span>{moduleEdges} module dependencies</span>
         <span>{model.libraries.length} libraries</span>
         <span>{model.conventions.length} convention plugins</span>
+        {model.code && (
+          <span>
+            {model.code.files.length.toLocaleString()} source files · {model.code.classes.filter((c) => c.file >= 0).length.toLocaleString()} classes
+          </span>
+        )}
         <span className="ml-auto">{origin}</span>
       </footer>
 
@@ -195,6 +335,7 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
           setSelection({ type: 'library', id });
           setView('libraries');
         }}
+        onClass={openCodeNode}
         onView={setView}
         onExport={exportSnapshot}
       />

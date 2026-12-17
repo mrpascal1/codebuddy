@@ -36,3 +36,18 @@ export async function analyzeFolder(dir: string) {
   }
   return analyzeGradle({ name: src.name, files, read: (p) => readers.get(p)!(), parseKotlin: parseKotlinToIr });
 }
+
+/** Gradle analysis plus the code graph, parsed in-process (the app does the same in a worker pool). */
+export async function analyzeFolderWithCode(dir: string) {
+  const { parseFile, codeLang } = await import('@/core/code/parseFile');
+  const { resolveCode } = await import('@/core/code/resolve');
+  const model = await analyzeFolder(dir);
+  const src = new NodeFsSource(dir);
+  const facts = [];
+  for await (const f of src.files(DEFAULT_SCAN_OPTIONS)) {
+    const lang = codeLang(f.path, f.kind);
+    if (lang) facts.push(parseFile(f.path, lang, await f.read()));
+  }
+  const { code, diagnostics } = resolveCode(model, facts);
+  return { ...model, code, diagnostics: [...model.diagnostics, ...diagnostics] };
+}

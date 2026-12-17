@@ -19,7 +19,8 @@ export function FilterPopover({ filter, onChange, choices }: { filter: GraphFilt
     !!filter.buildType ||
     !!filter.flavor ||
     filter.showBuildLogic !== DEFAULT_FILTER.showBuildLogic ||
-    filter.showInferred !== DEFAULT_FILTER.showInferred;
+    filter.showInferred !== DEFAULT_FILTER.showInferred ||
+    filter.showExternal !== DEFAULT_FILTER.showExternal;
   const toggleScope = (s: Scope, on: boolean) => {
     const scopes = on ? [...filter.scopes, s] : filter.scopes.filter((x) => x !== s);
     if (scopes.length) onChange({ ...filter, scopes });
@@ -35,7 +36,7 @@ export function FilterPopover({ filter, onChange, choices }: { filter: GraphFilt
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 space-y-4">
         <fieldset className="space-y-2">
-          <legend className="mb-2 text-xs font-medium text-muted-foreground">Show dependencies of</legend>
+          <legend className="mb-2 text-xs font-medium text-muted-foreground">Show dependencies and code of</legend>
           {SCOPES.map((s) => (
             <div key={s} className="flex items-center gap-2">
               <Checkbox id={`scope-${s}`} checked={filter.scopes.includes(s)} onCheckedChange={(v) => toggleScope(s, v === true)} />
@@ -65,6 +66,13 @@ export function FilterPopover({ filter, onChange, choices }: { filter: GraphFilt
               <span className="text-xs text-muted-foreground">Convention plugin builds and buildSrc</span>
             </Label>
             <Switch id="show-build-logic" checked={filter.showBuildLogic} onCheckedChange={(v) => onChange({ ...filter, showBuildLogic: v })} />
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="show-external" className="flex-col items-start gap-0.5 font-normal">
+              Outside packages
+              <span className="text-xs text-muted-foreground">Code view: libraries, JDK and Android packages the code uses</span>
+            </Label>
+            <Switch id="show-external" checked={filter.showExternal} onCheckedChange={(v) => onChange({ ...filter, showExternal: v })} data-testid="show-external" />
           </div>
         </div>
         {changed && (

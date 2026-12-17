@@ -37,7 +37,7 @@ test('command palette jumps to a module', async ({ page }) => {
   await openApp(page);
   await openFolder(page, fixture('legacy-groovy'));
   await page.keyboard.press('ControlOrMeta+k');
-  await page.getByPlaceholder('Search modules, libraries, actions…').fill(':data');
+  await page.getByPlaceholder('Search modules, classes, libraries, actions…').fill(':data');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('module-details')).toHaveAttribute('data-module', ':data');
 });

@@ -1,5 +1,7 @@
 /// <reference lib="webworker" />
 import { analyzeProject } from '@/core/analyze';
+import { parseFile } from '@/core/code/parseFile';
+import { resolveCode } from '@/core/code/resolve';
 import { parseKotlinToIr } from '@/core/gradle/kotlinParse';
 import { initTreeSitter, parserFor } from '@/core/parse/treeSitter';
 import type { ProbeResult, ReadReply, ToWorker, WorkerRequest, WorkerResponse } from './protocol';
@@ -42,6 +44,10 @@ async function handle(msg: WorkerRequest): Promise<unknown> {
           return { grammar: s.grammar, ok: false, hasError: true, rootType: '', error: String(e) };
         }
       });
+    case 'extract':
+      return msg.files.map((f) => parseFile(f.path, f.lang, decoder.decode(f.bytes)));
+    case 'resolve':
+      return resolveCode(msg.model, msg.facts, msg.parseMs);
     case 'analyze': {
       let last = 0;
       return analyzeProject({

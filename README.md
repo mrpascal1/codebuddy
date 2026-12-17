@@ -10,9 +10,11 @@ Nothing is uploaded and nothing is stored in the browser. Keep results with JSON
 - **Variants, KMP and composite builds:** build types and flavors, KMP targets and source-set dependencies, `includeBuild` with dependency substitution.
 - **Explained edges:** every dependency keeps the file, line and text that declared it, the chain it came through (convention plugin → bundle → …), and whether it is exact or inferred (declared under a condition that cannot be evaluated statically). Everything that could not be read is listed under **Problems**.
 - **Workspace:** module graph (ELK layered layout, grouping by folder, focus on a module's neighbourhood, filters for scope / build type / flavor / build logic), module tree, inspector, libraries table with version conflicts, ⌘K / Ctrl K search, light and dark themes.
-- **Save / open:** *Save analysis as JSON* stores the model and filters; *Open saved analysis* (or drop the `.json` on the home screen) reopens it without the project folder.
+- **Code graph (Java and Kotlin):** every type name written in the code becomes a reference: supertypes, constructor parameters, fields, signatures, generics, annotations, and names used in bodies (`Foo()`, `Foo.bar()`, `Foo::class`, casts), plus imported top-level and extension functions. Names are resolved through imports (including aliases and wildcards), the same package, nested classes and fully qualified names, and matched to the right module, source set and flavor. The **Code** tab shows packages, files or classes (nested classes fold into their outer class), grouped by module, with focus, scope and evidence for every reference. Classes from outside the project are listed by package and can be drawn as grey nodes; CodeBuddy doesn't guess which library they come from.
+- **Code vs. build checks:** a module using another module's classes without declaring a dependency on it (including "only gets it through the api dependency of X"), and module dependencies that no Java or Kotlin code uses (marked *possibly unused*: XML layouts, resources, reflection and dependency injection alone aren't checked).
+- **Save / open:** *Save analysis as JSON* stores the model, the code graph and filters; *Open saved analysis* (or drop the `.json` on the home screen) reopens it without the project folder.
 
-Class, package and DI graphs come in the next milestones.
+Dependency-injection graphs come in the next milestone.
 
 ## Use
 ```bash
@@ -34,7 +36,7 @@ Chrome/Edge use the native folder picker and can re-scan in place. Firefox/Safar
 ## How it works offline
 - Everything is inlined into one HTML file by `vite-plugin-singlefile`; wasm is embedded with the `?base64` import plugin in `vite.config.ts`.
 - Workers are classic (IIFE) inline blob workers: Chrome rejects module workers from `blob:` URLs on `file://`.
-- tree-sitter parses Java and Kotlin (`.kt` and `.gradle.kts`). Groovy `build.gradle` files use a focused tokenizer: the available Groovy grammar mis-parsed 38 of 42 real build files.
+- tree-sitter parses Java and Kotlin (`.kt` and `.gradle.kts`) in a pool of workers; the main thread reads file bytes and transfers them (WebKit workers can't read `File` objects from `file://`). In Chrome/Edge a re-scan re-parses only files whose size or date changed; that cache lives in memory only. Groovy `build.gradle` files use a focused tokenizer: the available Groovy grammar mis-parsed 38 of 42 real build files.
 - ELK layout runs in its own inline worker (`src/app/graph/elkLayout.ts`).
 - The analysis worker never reads files itself: under `file://`, WebKit workers cannot read any Blob. The main thread reads files when the worker asks and transfers the bytes (`src/workers/client.ts`).
 

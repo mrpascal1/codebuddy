@@ -1,4 +1,6 @@
 import type { AnalysisProgress } from '@/core/analyze';
+import type { FileFacts, Lang } from '@/core/code/facts';
+import type { ProjectModel } from '@/core/model';
 import type { GrammarBytes, GrammarId } from '@/core/parse/treeSitter';
 import type { FileKind } from '@/core/scan/ignore';
 
@@ -17,7 +19,11 @@ export interface WorkerFile {
 export type WorkerRequest =
   | { id: number; type: 'init'; bytes: GrammarBytes }
   | { id: number; type: 'probe'; samples: { grammar: GrammarId; source: string }[] }
-  | { id: number; type: 'analyze'; name: string; files: WorkerFile[] };
+  | { id: number; type: 'analyze'; name: string; files: WorkerFile[] }
+  /** Parse source files sent with their bytes (transferred), reply with their facts. */
+  | { id: number; type: 'extract'; files: { path: string; lang: Lang; bytes: ArrayBuffer }[] }
+  /** Build the code graph from every file's facts and check module dependencies against it. */
+  | { id: number; type: 'resolve'; model: ProjectModel; facts: FileFacts[]; parseMs: number };
 
 /** Main thread's answer to a worker's file read: one entry per requested path, bytes or an error message. */
 export type ReadReply = { type: 'read-reply'; readId: number; files: ({ bytes: ArrayBuffer } | { error: string })[] };

@@ -12,9 +12,11 @@ export interface GraphFilter {
   showBuildLogic: boolean;
   /** Show dependencies that sit under conditions we could not evaluate. */
   showInferred: boolean;
+  /** Code view: draw packages from outside the project (libraries, JDK, Android) that the code uses. */
+  showExternal: boolean;
 }
 
-export const DEFAULT_FILTER: GraphFilter = { scopes: ['main'], showBuildLogic: false, showInferred: true };
+export const DEFAULT_FILTER: GraphFilter = { scopes: ['main'], showBuildLogic: false, showInferred: true, showExternal: false };
 
 export const SCOPE_LABEL: Record<Scope, string> = {
   main: 'Production code',

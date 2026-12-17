@@ -1,3 +1,4 @@
+import type { CodeModel } from './code/model';
 import type { ConfigInfo } from './gradle/config';
 
 /** Where a fact was read from. `line` is 1-based; `text` is the statement, whitespace collapsed. */
@@ -136,7 +137,9 @@ export interface Diagnostic {
     | 'catalog-problem'
     | 'code-defined-variants'
     | 'unknown-plugin-alias'
-    | 'no-settings';
+    | 'no-settings'
+    | 'undeclared-module-use'
+    | 'possibly-unused-dependency';
   message: string;
   /** Modules the problem affects (the same finding is reported once, not once per module). */
   modules?: string[];
@@ -151,6 +154,8 @@ export interface ProjectModel {
   edges: DependencyEdge[];
   conventions: ConventionPlugin[];
   diagnostics: Diagnostic[];
+  /** Java/Kotlin class graph. Absent in snapshots saved before it existed. */
+  code?: CodeModel;
   stats: {
     files: Record<string, number>;
     buildFilesRead: number;
