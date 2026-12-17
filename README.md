@@ -24,6 +24,7 @@ Nothing is uploaded and nothing is stored in the browser. Keep results with JSON
   - *Rules*: architecture rules of four kinds — module → module, package/class use, module → library, and ordered layers — each with `deny` or `only` mode, a severity and the source sets it checks. Patterns are globs: `*` within one part of a name, `**` any number of parts (`:feature:**`, `**.domain.**`, `com.squareup.retrofit2:*`). Edit them in a form with a live preview of what each pattern matches, or as JSON; start from templates (none are on until you add them). Breaks appear under the rule and in Problems. Rules last for the session (a re-scan keeps them) and are saved in the analysis JSON or in their own rules file (*Export…* / *Import…*).
 - **DI health checks** (in Problems): missing bindings, the same type bound twice where one component sees both, scope mismatches (a `@Singleton` binding in an `ActivityComponent` module; a binding needing something only a narrower component provides) and dependency cycles not broken by `Provider<T>` / `Lazy<T>` are errors for Dagger / Hilt (warnings when the build runs no Dagger or Hilt compiler); Koin missing definitions and cycles are warnings, since Koin finds out at run time and untyped definitions can hide a provider. Providers nothing asks for are notes. Each finding links to the binding in the DI graph.
 - **Problems** lists everything above by severity and kind (build files, code vs. build, cycles, dependency injection, rules), each with the file and line and jumps into the graphs. Cycles, metrics and checks are worked out when an analysis is opened, so older saved analyses get them too.
+- **About:** the header's person icon (or *Built by …* on the home screen, or ⌘K → *About the developer*) shows who made CodeBuddy and how it is built. The photo is embedded, so it works offline too; links open only when clicked.
 - **Save / open:** *Save analysis as JSON* stores the model, the code graph, the DI graph, filters and architecture rules; *Open saved analysis* (or drop the `.json` on the home screen) reopens it without the project folder.
 
 Shortcuts: `1` Modules, `2` Code, `3` DI, `4` Libraries, `5` Insights, `6` Problems, `⌘K` / `Ctrl K` search, `Esc` clears a cycle view, focus or selection.
@@ -61,6 +62,6 @@ Chrome/Edge use the native folder picker and can re-scan in place. Firefox/Safar
   - `analysis/` — cycles (iterative Tarjan), metrics, DI health checks, the architecture-rules engine and the rules file format
   - `snapshot.ts` — the saved-analysis JSON format
 - `src/workers/` — analysis worker and its protocol
-- `src/app/` — React UI (shadcn/ui, Tailwind): `views/` screens, `workspace/` panels, `graph/` canvas and palette, `code/`, `di/` and `insights/` tabs
+- `src/app/` — React UI (shadcn/ui, Tailwind): `views/` screens, `workspace/` panels, `graph/` canvas and palette, `code/`, `di/` and `insights/` tabs, `about/` the About dialog (copy and links in `about/developer.ts`)
 - `test/` — Vitest; `test/fixtures/synthetic/` small committed projects; `test/golden/` expected models of the pinned open-source projects
 - `e2e/` — Playwright file:// tests

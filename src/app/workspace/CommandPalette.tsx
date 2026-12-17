@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Boxes, CircleAlert, Download, Library, Lightbulb, Network, Shapes, Syringe } from 'lucide-react';
+import { Boxes, CircleAlert, CircleUserRound, Download, Library, Lightbulb, Network, Shapes, Syringe } from 'lucide-react';
 import { bindingLabel, bindingNodeId, containerNodeId } from '@/core/graph/diGraph';
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command';
 import type { ProjectModel } from '@/core/model';
@@ -22,9 +22,10 @@ interface Props {
   onDi: (id: string) => void;
   onView: (v: WorkspaceView) => void;
   onExport: () => void;
+  onAbout: () => void;
 }
 
-export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary, onClass, onDi, onView, onExport }: Props) {
+export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary, onClass, onDi, onView, onExport, onAbout }: Props) {
   const [query, setQuery] = useState('');
   const run = (f: () => void) => () => {
     onOpenChange(false);
@@ -75,6 +76,9 @@ export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary,
             </CommandItem>
             <CommandItem onSelect={run(onExport)}>
               <Download /> Save analysis as JSON
+            </CommandItem>
+            <CommandItem value="about the developer credits author" onSelect={run(onAbout)}>
+              <CircleUserRound /> About the developer
             </CommandItem>
           </CommandGroup>
           <CommandGroup heading="Modules">

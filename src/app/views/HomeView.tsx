@@ -9,6 +9,8 @@ import { FileListSource, pickDirectory, sourceFromDrop, supportsDirectoryPicker 
 import type { ProjectSource } from '@/core/fs/types';
 import type { ScanOptions } from '@/core/scan/ignore';
 import { Logo } from '@/app/shell/AppHeader';
+import { DeveloperAvatar } from '@/app/about/AboutDialog';
+import { DEVELOPER } from '@/app/about/developer';
 import { parseSnapshot, SnapshotError, type Snapshot } from '@/core/snapshot';
 
 const FEATURES = [
@@ -25,9 +27,10 @@ interface Props {
   onOptionsChange: (o: ScanOptions) => void;
   onOpen: (source: ProjectSource) => void;
   onSnapshot: (snapshot: Snapshot) => void;
+  onAbout: () => void;
 }
 
-export function HomeView({ options, onOptionsChange, onOpen, onSnapshot }: Props) {
+export function HomeView({ options, onOptionsChange, onOpen, onSnapshot, onAbout }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const jsonRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -169,6 +172,20 @@ export function HomeView({ options, onOptionsChange, onOpen, onSnapshot }: Props
           <Lock className="size-3.5" />
           Works offline. Your code never leaves this computer and nothing is saved in the browser.
         </p>
+
+        <div className="mt-6 flex justify-center">
+          <button
+            type="button"
+            onClick={onAbout}
+            data-testid="about-credit"
+            className="flex items-center gap-2 rounded-full border bg-background py-1 pr-3 pl-1 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <DeveloperAvatar className="size-5" />
+            <span>
+              Built by <span className="font-medium text-foreground">{DEVELOPER.name}</span>
+            </span>
+          </button>
+        </div>
       </div>
     </main>
   );

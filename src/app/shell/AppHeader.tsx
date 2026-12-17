@@ -1,4 +1,4 @@
-import { Moon, Sun, ShieldCheck } from 'lucide-react';
+import { CircleUserRound, Moon, Sun, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -16,7 +16,7 @@ export function Logo({ className = 'size-7' }: { className?: string }) {
   );
 }
 
-export function AppHeader({ children, onSystemCheck }: { children?: ReactNode; onSystemCheck: () => void }) {
+export function AppHeader({ children, onSystemCheck, onAbout }: { children?: ReactNode; onSystemCheck: () => void; onAbout: () => void }) {
   const { theme, toggle } = useTheme();
   return (
     <header className="flex h-12 shrink-0 items-center gap-3 border-b bg-background/80 px-4 backdrop-blur">
@@ -25,6 +25,14 @@ export function AppHeader({ children, onSystemCheck }: { children?: ReactNode; o
         <span className="text-sm font-semibold tracking-tight">CodeBuddy</span>
       </div>
       <div className="flex min-w-0 flex-1 items-center gap-2">{children}</div>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant="ghost" size="icon" onClick={onAbout} aria-label="About the developer" data-testid="about-open">
+            <CircleUserRound />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>About the developer</TooltipContent>
+      </Tooltip>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button variant="ghost" size="icon" onClick={onSystemCheck} aria-label="System check">

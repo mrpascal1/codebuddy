@@ -4,6 +4,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { ThemeProvider } from '@/app/theme/ThemeProvider';
 import { AppHeader } from '@/app/shell/AppHeader';
 import { SystemCheckDialog } from '@/app/system/SystemCheckDialog';
+import { AboutDialog } from '@/app/about/AboutDialog';
 import { AnalyzingView } from '@/app/views/AnalyzingView';
 import { HomeView } from '@/app/views/HomeView';
 import { Workspace } from '@/app/workspace/Workspace';
@@ -25,6 +26,8 @@ export function App() {
   const [screen, setScreen] = useState<Screen>({ kind: 'home' });
   const [options, setOptions] = useState<ScanOptions>(DEFAULT_SCAN_OPTIONS);
   const [checkOpen, setCheckOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const openAbout = () => setAboutOpen(true);
   // The filter of the workspace being re-scanned carries over to the new result.
   const [carryFilter, setCarryFilter] = useState<GraphFilter>(DEFAULT_FILTER);
   // Architecture rules belong to the session: they survive a re-scan, and a snapshot brings its own.
@@ -40,7 +43,7 @@ export function App() {
     <ThemeProvider>
       <TooltipProvider delayDuration={300}>
         <div className="flex h-dvh flex-col">
-          <AppHeader onSystemCheck={() => setCheckOpen(true)} />
+          <AppHeader onSystemCheck={() => setCheckOpen(true)} onAbout={openAbout} />
           {screen.kind === 'home' && (
             <HomeView
               options={options}
@@ -51,6 +54,7 @@ export function App() {
                 setScreen({ kind: 'analyzing', source });
               }}
               onSnapshot={openSnapshot}
+              onAbout={openAbout}
             />
           )}
           {screen.kind === 'analyzing' && (
@@ -87,10 +91,12 @@ export function App() {
                   : undefined
               }
               onClose={() => setScreen({ kind: 'home' })}
+              onAbout={openAbout}
             />
           )}
         </div>
         <SystemCheckDialog open={checkOpen} onOpenChange={setCheckOpen} />
+        <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
         <Toaster position="bottom-right" />
       </TooltipProvider>
     </ThemeProvider>

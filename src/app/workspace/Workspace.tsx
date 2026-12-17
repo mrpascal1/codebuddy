@@ -64,9 +64,10 @@ interface Props {
   origin: string;
   onRescan?: (filter: GraphFilter) => void;
   onClose: () => void;
+  onAbout: () => void;
 }
 
-export function Workspace({ model, initialFilter, rules, onRulesChange, origin, onRescan, onClose }: Props) {
+export function Workspace({ model, initialFilter, rules, onRulesChange, origin, onRescan, onClose, onAbout }: Props) {
   const [view, setView] = useState<WorkspaceView>('modules');
   const [filter, setFilter] = useState(initialFilter);
   const [selection, setSelection] = useState<Selection>(null);
@@ -606,6 +607,7 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, origin, 
         onDi={openDiNode}
         onView={setView}
         onExport={exportSnapshot}
+        onAbout={onAbout}
       />
     </div>
   );
