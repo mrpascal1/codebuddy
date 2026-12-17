@@ -12,6 +12,7 @@ import { DEFAULT_FILTER, type GraphFilter } from '@/core/graph/moduleGraph';
 import type { ProjectModel } from '@/core/model';
 import { DEFAULT_SCAN_OPTIONS, type ScanOptions } from '@/core/scan/ignore';
 import type { Snapshot } from '@/core/snapshot';
+import type { ArchRule } from '@/core/analysis/rules';
 
 type Screen =
   | { kind: 'home' }
@@ -26,9 +27,12 @@ export function App() {
   const [checkOpen, setCheckOpen] = useState(false);
   // The filter of the workspace being re-scanned carries over to the new result.
   const [carryFilter, setCarryFilter] = useState<GraphFilter>(DEFAULT_FILTER);
+  // Architecture rules belong to the session: they survive a re-scan, and a snapshot brings its own.
+  const [rules, setRules] = useState<ArchRule[]>([]);
 
   const openSnapshot = (s: Snapshot) => {
     const when = s.createdAt ? new Date(s.createdAt).toLocaleString() : 'unknown date';
+    setRules(s.settings.rules);
     setScreen({ kind: 'workspace', model: s.model, filter: s.settings.filter, origin: `Saved analysis from ${when}`, run: ++runs });
   };
 
@@ -43,6 +47,7 @@ export function App() {
               onOptionsChange={setOptions}
               onOpen={(source) => {
                 setCarryFilter(DEFAULT_FILTER);
+                setRules([]);
                 setScreen({ kind: 'analyzing', source });
               }}
               onSnapshot={openSnapshot}
@@ -70,6 +75,8 @@ export function App() {
               key={screen.run}
               model={screen.model}
               initialFilter={screen.filter}
+              rules={rules}
+              onRulesChange={setRules}
               origin={screen.origin}
               onRescan={
                 screen.source?.origin === 'handle'

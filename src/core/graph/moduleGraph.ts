@@ -16,9 +16,11 @@ export interface GraphFilter {
   showExternal: boolean;
   /** DI view: draw types Hilt, Dagger or Koin provide themselves (e.g. `@ApplicationContext Context`). */
   showDiBuiltins: boolean;
+  /** Module and Code views: draw the arrows that form cycles in red. */
+  showCycles: boolean;
 }
 
-export const DEFAULT_FILTER: GraphFilter = { scopes: ['main'], showBuildLogic: false, showInferred: true, showExternal: false, showDiBuiltins: false };
+export const DEFAULT_FILTER: GraphFilter = { scopes: ['main'], showBuildLogic: false, showInferred: true, showExternal: false, showDiBuiltins: false, showCycles: true };
 
 export const SCOPE_LABEL: Record<Scope, string> = {
   main: 'Production code',
@@ -91,6 +93,8 @@ export function moduleGraph(
   model: ProjectModel,
   f: GraphFilter,
   focus?: { id: string; depth: number; direction: 'both' | 'dependencies' | 'dependents' },
+  /** Only these modules (e.g. the members of one cycle). */
+  only?: ReadonlySet<string>,
 ): ModuleGraphView {
   const choices = variantChoices(model);
   const hidden = f.showBuildLogic ? new Set<string>() : buildLogicIds(model);
@@ -130,6 +134,10 @@ export function moduleGraph(
     }
     modules = modules.filter((m) => keep.has(m.id));
     links = links.filter((l) => keep.has(l.from) && keep.has(l.to));
+  }
+  if (only) {
+    modules = modules.filter((m) => only.has(m.id));
+    links = links.filter((l) => only.has(l.from) && only.has(l.to));
   }
   return { modules, links };
 }

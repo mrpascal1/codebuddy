@@ -172,7 +172,7 @@ function nodeKeyOf(level: CodeLevel, c: CodeClass, i: number): string {
  * Nodes, links and groups for one level of the code view. The File and Class levels are limited to `scope` or a
  * focus; when what is left is still over CODE_NODE_CAP, nothing is drawn and `tooLarge` says how many there were.
  */
-export function codeGraph(model: ProjectModel, f: GraphFilter, level: CodeLevel, scope?: CodeScope, focus?: FocusSpec): CodeGraphView {
+export function codeGraph(model: ProjectModel, f: GraphFilter, level: CodeLevel, scope?: CodeScope, focus?: FocusSpec, only?: ReadonlySet<string>): CodeGraphView {
   const idx = codeIndex(model);
   if (!idx) return { nodes: [], links: [], groups: [] };
   const { code } = idx;
@@ -226,7 +226,10 @@ export function codeGraph(model: ProjectModel, f: GraphFilter, level: CodeLevel,
   let nodeList = [...nodes.values()];
   let linkList = [...links.values()];
 
-  if (focus && nodes.has(focus.id)) {
+  if (only) {
+    nodeList = nodeList.filter((n) => only.has(n.id));
+    linkList = linkList.filter((l) => only.has(l.from) && only.has(l.to));
+  } else if (focus && nodes.has(focus.id)) {
     const keep = new Set([focus.id]);
     const outBy = new Map<string, string[]>();
     const inBy = new Map<string, string[]>();

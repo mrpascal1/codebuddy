@@ -1,19 +1,22 @@
+import { parseRules, type ArchRule } from './analysis/rules';
 import { DEFAULT_FILTER, type GraphFilter } from './graph/moduleGraph';
 import type { ProjectModel } from './model';
 
 /**
- * A saved analysis. Nothing is stored in the browser, so this file is how results, filters and
- * (later) architecture rules are kept between visits.
+ * A saved analysis. Nothing is stored in the browser, so this file is how results, filters and architecture rules
+ * are kept between visits.
  */
 export const SNAPSHOT_FORMAT = 'codebuddy-snapshot';
 /**
- * 2 added the Java/Kotlin code graph (`model.code`), 3 the dependency-injection graph (`model.di`). Older files still
- * open, without what came later.
+ * 2 added the Java/Kotlin code graph (`model.code`), 3 the dependency-injection graph (`model.di`), 4 architecture
+ * rules (`settings.rules`). Older files still open, without what came later. Cycles, metrics and DI checks are not
+ * stored: they are worked out again when a snapshot is opened.
  */
-export const SNAPSHOT_VERSION = 3;
+export const SNAPSHOT_VERSION = 4;
 
 export interface SnapshotSettings {
   filter: GraphFilter;
+  rules: ArchRule[];
 }
 
 export interface Snapshot {
@@ -24,8 +27,8 @@ export interface Snapshot {
   settings: SnapshotSettings;
 }
 
-export function createSnapshot(model: ProjectModel, settings: SnapshotSettings, now = new Date()): Snapshot {
-  return { format: SNAPSHOT_FORMAT, version: SNAPSHOT_VERSION, createdAt: now.toISOString(), model, settings };
+export function createSnapshot(model: ProjectModel, settings: { filter: GraphFilter; rules?: ArchRule[] }, now = new Date()): Snapshot {
+  return { format: SNAPSHOT_FORMAT, version: SNAPSHOT_VERSION, createdAt: now.toISOString(), model, settings: { filter: settings.filter, rules: settings.rules ?? [] } };
 }
 
 export function snapshotFileName(model: ProjectModel, now = new Date()): string {
@@ -62,12 +65,18 @@ export function parseSnapshot(text: string): Snapshot {
   if (model.di !== undefined) checkDi(model.di, model.code);
   const settings = isObj(data.settings) ? data.settings : {};
   const filter = { ...DEFAULT_FILTER, ...(isObj(settings.filter) ? (settings.filter as Partial<GraphFilter>) : {}) };
+  let rules: ArchRule[] = [];
+  if (settings.rules !== undefined) {
+    const r = parseRules(settings.rules);
+    if (r.errors.length) throw new SnapshotError(`The snapshot's architecture rules can't be read: ${r.errors[0]}`);
+    rules = r.rules;
+  }
   return {
     format: SNAPSHOT_FORMAT,
     version: data.version,
     createdAt: typeof data.createdAt === 'string' ? data.createdAt : '',
     model: model as unknown as ProjectModel,
-    settings: { filter },
+    settings: { filter, rules },
   };
 }
 

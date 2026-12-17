@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
+import { insightsOf } from '@/core/analysis/insights';
 import type { CodeClass, CodeEdge, ExternalUse } from '@/core/code/model';
 import { codeIndex, packageNodeId, shortPackage, type CodeIndex, type CodeLink } from '@/core/graph/codeGraph';
 import type { ProjectModel } from '@/core/model';
@@ -212,7 +213,8 @@ export function CodeNodeDetails({ model, id, nav }: { model: ProjectModel; id: s
     if (kind === 'c') classes = [Number(id.slice(2))];
     else if (kind === 'f') classes = idx.classesOfFile[Number(id.slice(2))] ?? [];
     else if (kind === 'p') {
-      const [module, pkg] = id.slice(2).split('|') as [string, string];
+      const cut = id.lastIndexOf('|');
+      const [module, pkg] = [id.slice(2, cut), id.slice(cut + 1)];
       idx.code.classes.forEach((c, i) => c.file >= 0 && c.module === module && c.package === pkg && classes.push(i));
     } else return { kind, classes, out: [], in: [] };
     const own = new Set(classes);
@@ -273,6 +275,11 @@ export function CodeNodeDetails({ model, id, nav }: { model: ProjectModel; id: s
             <Badge variant="outline">{KIND_TEXT[first.kind] ?? first.kind}</Badge>
             <Badge variant="outline">{file.lang === 'kotlin' ? 'Kotlin' : 'Java'}</Badge>
             {file.sourceSet !== 'main' && <Badge variant="secondary">src/{file.sourceSet}</Badge>}
+            {insightsOf(model).cycles.classes.some((c) => c.nodes.includes(id)) && (
+              <Badge variant="outline" className="border-destructive/50 text-destructive" title="Production classes that reach each other through references; see Insights → Cycles">
+                In a class cycle
+              </Badge>
+            )}
           </div>
           <Button variant="outline" size="sm" className="mt-3" onClick={() => nav.onFocus(id)}>
             <Crosshair data-icon="inline-start" /> Focus graph on this class
@@ -326,8 +333,12 @@ export function CodeNodeDetails({ model, id, nav }: { model: ProjectModel; id: s
       </>
     );
   } else {
-    const [module, pkg] = id.slice(2).split('|') as [string, string];
+    const cut = id.lastIndexOf('|');
+    const [module, pkg] = [id.slice(2, cut), id.slice(cut + 1)];
     const files = new Set(classes.map((c) => c.file));
+    const ins = insightsOf(model);
+    const pm = ins.metrics.packages.find((p) => p.id === id);
+    const cycle = ins.cycles.packages.find((c) => c.nodes.includes(id));
     header = (
       <>
         <div>
@@ -342,6 +353,19 @@ export function CodeNodeDetails({ model, id, nav }: { model: ProjectModel; id: s
           </Fact>
           <Fact label="Files">{files.size}</Fact>
           <Fact label="Lines">{[...files].reduce((n, f) => n + idx.code.files[f]!.loc, 0).toLocaleString()}</Fact>
+          {pm && (
+            <Fact label="Coupling">
+              <span data-testid="package-metrics-facts">
+                fan-in {pm.fanIn} · fan-out {pm.fanOut}
+                {pm.instability !== undefined && ` · instability ${pm.instability.toFixed(2)}`}
+              </span>
+            </Fact>
+          )}
+          {cycle && (
+            <Fact label="Cycle">
+              <span className="text-destructive">In a cycle of {cycle.nodes.length} packages</span>
+            </Fact>
+          )}
         </dl>
         <ClassList idx={idx} classes={data.classes} onNode={nav.onNode} />
       </>

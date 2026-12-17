@@ -12,6 +12,7 @@ import { DiLinkDetails, DiNodeDetails, ModuleLinkDiUse, type DiNav } from '@/app
 import type { DiLink } from '@/core/graph/diGraph';
 import type { DependencyEdge, Module, ProjectModel } from '@/core/model';
 import { EdgeRow, EvidenceLine, KindBadge, SectionTitle, ViaChain } from './parts';
+import { insightsOf } from '@/core/analysis/insights';
 
 const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
@@ -176,6 +177,8 @@ function ModuleDetails({
           </Fact>
         )}
       </dl>
+
+      <ModuleMetricsFacts model={model} id={m.id} />
 
       <Tabs defaultValue="deps">
         <TabsList className="w-full">
@@ -365,6 +368,32 @@ function LibraryDetails({ model, id, modules, onSelect }: { model: ProjectModel;
           ))}
         </ul>
       </div>
+    </div>
+  );
+}
+
+/** Production coupling numbers for a module, and whether it sits in a module cycle. */
+function ModuleMetricsFacts({ model, id }: { model: ProjectModel; id: string }) {
+  const ins = insightsOf(model);
+  const mm = ins.metrics.modules.find((x) => x.id === id);
+  const cycle = ins.cycles.modules.find((c) => c.nodes.includes(id));
+  if (!mm) return null;
+  return (
+    <div data-testid="module-metrics-facts">
+      <SectionTitle>Metrics (production code)</SectionTitle>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
+        <Fact label="Fan-in / fan-out">
+          {mm.fanIn} / {mm.fanOut}
+        </Fact>
+        <Fact label="Instability">{mm.instability === undefined ? '–' : mm.instability.toFixed(2)}</Fact>
+        <Fact label="Depth">{mm.depth}</Fact>
+        <Fact label="Affects">{count(mm.dependents, 'module')} directly or indirectly</Fact>
+        {cycle && (
+          <Fact label="Cycle">
+            <span className="text-destructive">In a cycle of {cycle.nodes.length} modules</span>
+          </Fact>
+        )}
+      </dl>
     </div>
   );
 }

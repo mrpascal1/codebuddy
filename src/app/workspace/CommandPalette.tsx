@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Boxes, CircleAlert, Download, Library, Network, Shapes, Syringe } from 'lucide-react';
+import { Boxes, CircleAlert, Download, Library, Lightbulb, Network, Shapes, Syringe } from 'lucide-react';
 import { bindingLabel, bindingNodeId, containerNodeId } from '@/core/graph/diGraph';
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command';
 import type { ProjectModel } from '@/core/model';
 import { KindDot } from './parts';
 
-export type WorkspaceView = 'modules' | 'code' | 'di' | 'libraries' | 'problems';
+export type WorkspaceView = 'modules' | 'code' | 'di' | 'libraries' | 'insights' | 'problems';
 
 /** Classes are only listed once something is typed, and at most this many. */
 const MAX_CLASSES = 40;
@@ -67,8 +67,11 @@ export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary,
             <CommandItem onSelect={run(() => onView('libraries'))}>
               <Library /> Libraries <CommandShortcut>4</CommandShortcut>
             </CommandItem>
+            <CommandItem onSelect={run(() => onView('insights'))}>
+              <Lightbulb /> Insights: cycles, metrics, rules <CommandShortcut>5</CommandShortcut>
+            </CommandItem>
             <CommandItem onSelect={run(() => onView('problems'))}>
-              <CircleAlert /> Problems <CommandShortcut>5</CommandShortcut>
+              <CircleAlert /> Problems <CommandShortcut>6</CommandShortcut>
             </CommandItem>
             <CommandItem onSelect={run(onExport)}>
               <Download /> Save analysis as JSON

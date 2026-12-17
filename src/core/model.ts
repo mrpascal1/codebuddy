@@ -140,11 +140,31 @@ export interface Diagnostic {
     | 'unknown-plugin-alias'
     | 'no-settings'
     | 'undeclared-module-use'
-    | 'possibly-unused-dependency';
+    | 'possibly-unused-dependency'
+    // Worked out from the model when it is shown (never stored in it):
+    | 'module-cycle'
+    | 'package-cycle'
+    | 'di-missing-binding'
+    | 'di-duplicate-binding'
+    | 'di-scope-mismatch'
+    | 'di-cycle'
+    | 'di-unused-provider'
+    | 'rule-violation';
   message: string;
   /** Modules the problem affects (the same finding is reported once, not once per module). */
   modules?: string[];
   evidence?: Evidence;
+  /** Places in the other views to jump to. */
+  links?: DiagnosticLink[];
+  /** Architecture rule that was broken (rule-violation). */
+  rule?: string;
+}
+
+/** A node in one of the graph views: `di` node ids (`b:3`, `c:hc:SingletonComponent`), `code` node ids (`p:…`, `c:12`), `module` ids. */
+export interface DiagnosticLink {
+  view: 'module' | 'code' | 'di';
+  id: string;
+  label: string;
 }
 
 export interface ProjectModel {

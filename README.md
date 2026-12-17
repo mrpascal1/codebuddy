@@ -18,9 +18,15 @@ Nothing is uploaded and nothing is stored in the browser. Keep results with JSON
   - JSR-330 annotations (`@Inject`, `@Singleton`, `@Named`) count for the framework the Gradle module depends on; when it has both or neither, the class counts for both and is marked *inferred*.
   - Needs nothing provides are drawn as dashed *no provider found* nodes and explained in the inspector. Types the framework provides (Hilt's `@ApplicationContext Context`, `SavedStateHandle`, Koin's `androidContext()` …) are never counted as missing and are drawn only with the *Framework-provided types* filter. The view follows the source-set, flavor and build-type filter; `@TestInstallIn` modules appear only when test code is shown.
   - The module-dependency inspector lists the injections behind each module arrow, and the class inspector in the Code tab lists what a class provides and receives, with a jump to the DI tab.
-- **Save / open:** *Save analysis as JSON* stores the model, the code graph, the DI graph and filters; *Open saved analysis* (or drop the `.json` on the home screen) reopens it without the project folder.
+- **Insights** (production code only, unless a rule says otherwise):
+  - *Cycles* at module, package and class level. Module cycles use `main`-scope dependencies only: a test dependency pointing back at the code it tests is normal and Gradle allows it. Each cycle shows its shortest loop, every arrow with its evidence, and the arrows with the fewest references (the cheapest place to break it). *Show on graph* draws just the cycle; the *Highlight cycles* filter (on by default) draws cycle arrows in red on the Module and Code graphs. Module cycles are errors and package cycles warnings in Problems; class cycles stay in Insights.
+  - *Metrics* for modules (fan-in, fan-out, instability, depth, modules affected by a change, libraries, files, lines, classes) and packages (fan-in, fan-out, instability, classes, lines), in sortable tables, plus the longest dependency chain (the build's critical path). The module graph can be coloured by any module metric; the inspector shows the numbers for the selected module or package.
+  - *Rules*: architecture rules of four kinds — module → module, package/class use, module → library, and ordered layers — each with `deny` or `only` mode, a severity and the source sets it checks. Patterns are globs: `*` within one part of a name, `**` any number of parts (`:feature:**`, `**.domain.**`, `com.squareup.retrofit2:*`). Edit them in a form with a live preview of what each pattern matches, or as JSON; start from templates (none are on until you add them). Breaks appear under the rule and in Problems. Rules last for the session (a re-scan keeps them) and are saved in the analysis JSON or in their own rules file (*Export…* / *Import…*).
+- **DI health checks** (in Problems): missing bindings, the same type bound twice where one component sees both, scope mismatches (a `@Singleton` binding in an `ActivityComponent` module; a binding needing something only a narrower component provides) and dependency cycles not broken by `Provider<T>` / `Lazy<T>` are errors for Dagger / Hilt (warnings when the build runs no Dagger or Hilt compiler); Koin missing definitions and cycles are warnings, since Koin finds out at run time and untyped definitions can hide a provider. Providers nothing asks for are notes. Each finding links to the binding in the DI graph.
+- **Problems** lists everything above by severity and kind (build files, code vs. build, cycles, dependency injection, rules), each with the file and line and jumps into the graphs. Cycles, metrics and checks are worked out when an analysis is opened, so older saved analyses get them too.
+- **Save / open:** *Save analysis as JSON* stores the model, the code graph, the DI graph, filters and architecture rules; *Open saved analysis* (or drop the `.json` on the home screen) reopens it without the project folder.
 
-Shortcuts: `1` Modules, `2` Code, `3` DI, `4` Libraries, `5` Problems, `⌘K` / `Ctrl K` search, `Esc` clears focus or selection.
+Shortcuts: `1` Modules, `2` Code, `3` DI, `4` Libraries, `5` Insights, `6` Problems, `⌘K` / `Ctrl K` search, `Esc` clears a cycle view, focus or selection.
 
 ## Use
 ```bash
@@ -52,8 +58,9 @@ Chrome/Edge use the native folder picker and can re-scan in place. Firefox/Safar
   - `code/` — Java and Kotlin fact extraction and name resolution
   - `di/` — Dagger / Hilt / Koin fact extraction (`extract.ts`) and the binding resolver (`resolve.ts`)
   - `graph/` — what each view shows (module, code and DI graphs; filters, variants, focus)
+  - `analysis/` — cycles (iterative Tarjan), metrics, DI health checks, the architecture-rules engine and the rules file format
   - `snapshot.ts` — the saved-analysis JSON format
 - `src/workers/` — analysis worker and its protocol
-- `src/app/` — React UI (shadcn/ui, Tailwind): `views/` screens, `workspace/` panels, `graph/` canvas and palette
+- `src/app/` — React UI (shadcn/ui, Tailwind): `views/` screens, `workspace/` panels, `graph/` canvas and palette, `code/`, `di/` and `insights/` tabs
 - `test/` — Vitest; `test/fixtures/synthetic/` small committed projects; `test/golden/` expected models of the pinned open-source projects
 - `e2e/` — Playwright file:// tests

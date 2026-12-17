@@ -29,12 +29,14 @@ interface Props {
   onFocus: (id: string) => void;
   /** Drawn over the canvas (the focus bar). */
   children?: React.ReactNode;
+  /** Link ids that form a cycle. */
+  marked?: ReadonlySet<string>;
 }
 
 const codeColor = (key: string, theme: 'light' | 'dark') => kindColor(key as ModuleKind, theme);
 
 /** The Code tab: packages, files or classes, linked by the references between them. */
-export function CodeView({ model, view, level, counts, onLevel, scope, onScope, selection, onSelect, onFocus, children }: Props) {
+export function CodeView({ model, view, level, counts, onLevel, scope, onScope, selection, onSelect, onFocus, children, marked }: Props) {
   const idx = codeIndex(model);
   const graph = useMemo<DrawGraph>(() => {
     if (!idx) return { nodes: [], edges: [], groups: [] };
@@ -93,6 +95,7 @@ export function CodeView({ model, view, level, counts, onLevel, scope, onScope, 
         ariaLabel={`Code graph with ${view.nodes.length} ${LEVEL_NOUN[level]} and ${view.links.length} links`}
         noun={LEVEL_NOUN[level]}
         groupLabel={{ on: 'Group by module and package', off: 'Ungroup' }}
+        marked={marked}
       />
     );
   }
@@ -134,7 +137,7 @@ export function CodeView({ model, view, level, counts, onLevel, scope, onScope, 
       <div className="relative min-h-0 flex-1">
         {body}
         {children}
-        {view.nodes.length > 0 && <CodeLegend view={view} model={model} />}
+        {view.nodes.length > 0 && <CodeLegend view={view} model={model} cycles={!!marked && view.links.some((l) => marked.has(l.id))} />}
       </div>
     </div>
   );
@@ -157,7 +160,7 @@ function Centered({ title, children, testId }: { title: string; children: React.
 }
 
 /** Names the module kinds on screen, node shapes and line styles, so colour never carries meaning alone. */
-function CodeLegend({ view, model }: { view: CodeGraphView; model: ProjectModel }) {
+function CodeLegend({ view, model, cycles }: { view: CodeGraphView; model: ProjectModel; cycles: boolean }) {
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
   const kindOf = new Map(model.modules.map((m) => [m.id, m.kind]));
@@ -204,6 +207,7 @@ function CodeLegend({ view, model }: { view: CodeGraphView; model: ProjectModel 
             <LineItem label="Uses" />
             <LineItem label="Extends or implements" hollow />
             <LineItem label="Matched more than one class (inferred)" dash="1.5 4" faded />
+            {cycles && <LineItem label="Part of a cycle (production code)" color="var(--destructive)" width={2} />}
             <LineItem label="Selected: depends on" color={hl.out} width={2.5} />
             <LineItem label="Selected: used by" color={hl.in} width={2.5} />
           </ul>

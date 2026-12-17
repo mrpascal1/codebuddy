@@ -22,7 +22,7 @@ export const HILT_PARENT: Record<string, string | undefined> = {
 /** Deprecated names still found in older code. */
 const HILT_ALIASES: Record<string, string> = { ApplicationComponent: 'SingletonComponent' };
 
-const HILT_SCOPE_COMPONENT: Record<string, string> = {
+export const HILT_SCOPE_COMPONENT: Record<string, string> = {
   Singleton: 'SingletonComponent',
   ActivityRetainedScoped: 'ActivityRetainedComponent',
   ViewModelScoped: 'ViewModelComponent',

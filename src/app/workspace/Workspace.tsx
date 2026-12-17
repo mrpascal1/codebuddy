@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CircleAlert, Crosshair, Download, Ellipsis, FolderOpen, Library, Network, RefreshCw, Search, Shapes, Syringe, X } from 'lucide-react';
+import { CircleAlert, Crosshair, Download, Ellipsis, FolderOpen, Library, Lightbulb, Network, RefreshCw, Repeat2, Search, Shapes, Syringe, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -12,6 +12,13 @@ import { bindingLabel, diGraph, diIndex, diLevelCounts, diVisibility, type DiLev
 import { buildLogicIds, moduleGraph, variantChoices, type GraphFilter } from '@/core/graph/moduleGraph';
 import type { ProjectModel } from '@/core/model';
 import { createSnapshot, snapshotFileName } from '@/core/snapshot';
+import { allProblems, evaluateRules, insightsOf } from '@/core/analysis/insights';
+import type { Cycle } from '@/core/analysis/cycles';
+import type { ModuleMetrics } from '@/core/analysis/metrics';
+import type { ArchRule } from '@/core/analysis/rules';
+import type { DiagnosticLink } from '@/core/model';
+import { InsightsView, type InsightsState } from '@/app/insights/InsightsView';
+import { RAMP_STEPS } from '@/app/graph/palette';
 import { ModuleGraphCanvas } from '@/app/graph/ModuleGraphCanvas';
 import { CodeTree } from '@/app/code/CodeTree';
 import { CodeView } from '@/app/code/CodeView';
@@ -20,7 +27,7 @@ import { DiView } from '@/app/di/DiView';
 import type { DiNav } from '@/app/di/DiInspector';
 import { CommandPalette, type WorkspaceView } from './CommandPalette';
 import { FilterPopover } from './FilterPopover';
-import { GraphLegend } from './GraphLegend';
+import { GraphLegend, type MetricLegend } from './GraphLegend';
 import { Inspector, type Selection } from './Inspector';
 import { LibrariesView } from './LibrariesView';
 import { ModuleTree } from './ModuleTree';
@@ -28,16 +35,38 @@ import { ProblemsView } from './ProblemsView';
 
 type Focus = FocusSpec;
 
+/** Module metrics the module graph can be coloured by. */
+type ColorBy = 'kind' | 'fanIn' | 'fanOut' | 'instability' | 'depth' | 'dependents' | 'lines';
+const COLOR_BY_LABEL: Record<ColorBy, string> = {
+  kind: 'Module kind',
+  fanIn: 'Fan-in',
+  fanOut: 'Fan-out',
+  instability: 'Instability',
+  depth: 'Depth',
+  dependents: 'Modules affected',
+  lines: 'Lines of code',
+};
+
+/** A cycle drawn on its own: only its members are shown. */
+interface CycleView {
+  level: Cycle['level'];
+  nodes: Set<string>;
+  label: string;
+}
+
 interface Props {
   model: ProjectModel;
   initialFilter: GraphFilter;
+  /** Architecture rules (kept by the app, so they survive a re-scan). */
+  rules: ArchRule[];
+  onRulesChange: (rules: ArchRule[]) => void;
   /** Where the model came from, for the status bar. */
   origin: string;
   onRescan?: (filter: GraphFilter) => void;
   onClose: () => void;
 }
 
-export function Workspace({ model, initialFilter, origin, onRescan, onClose }: Props) {
+export function Workspace({ model, initialFilter, rules, onRulesChange, origin, onRescan, onClose }: Props) {
   const [view, setView] = useState<WorkspaceView>('modules');
   const [filter, setFilter] = useState(initialFilter);
   const [selection, setSelection] = useState<Selection>(null);
@@ -49,11 +78,33 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
   const [diLevel, setDiLevel] = useState<DiLevel>('containers');
   const [diScope, setDiScope] = useState<DiScope | undefined>(undefined);
   const [diFocus, setDiFocus] = useState<Focus | null>(null);
+  const [insightsState, setInsightsState] = useState<InsightsState>({ section: 'cycles', cycleLevel: 'module', metricsLevel: 'modules' });
+  const [cycleView, setCycleView] = useState<CycleView | null>(null);
+  const [colorBy, setColorBy] = useState<ColorBy>('kind');
+
+  const insights = useMemo(() => insightsOf(model), [model]);
+  const ruleResults = useMemo(() => evaluateRules(model, rules), [model, rules]);
+  const problems = useMemo(() => allProblems(model, ruleResults), [model, ruleResults]);
 
   const choices = useMemo(() => variantChoices(model), [model]);
-  const graph = useMemo(() => moduleGraph(model, filter, focus ?? undefined), [model, filter, focus]);
+  const moduleCycle = cycleView?.level === 'module' ? cycleView.nodes : undefined;
+  const codeCycle = cycleView && cycleView.level !== 'module' && view === 'code' && codeLevel === cycleView.level ? cycleView.nodes : undefined;
+  const graph = useMemo(() => moduleGraph(model, filter, focus ?? undefined, moduleCycle), [model, filter, focus, moduleCycle]);
   const links = useMemo(() => new Map(graph.links.map((l) => [l.id, l])), [graph]);
-  const code = useMemo(() => codeGraph(model, filter, codeLevel, codeScope, codeFocus ?? undefined), [model, filter, codeLevel, codeScope, codeFocus]);
+  const code = useMemo(
+    () => codeGraph(model, filter, codeLevel, codeCycle ? undefined : codeScope, codeCycle ? undefined : (codeFocus ?? undefined), codeCycle),
+    [model, filter, codeLevel, codeScope, codeFocus, codeCycle],
+  );
+  // Arrows that form cycles, by the link ids each graph uses.
+  const cycleLinks = useMemo(() => {
+    const ids = (cs: Cycle[], id: (from: string, to: string) => string) => new Set(cs.flatMap((c) => c.edges.map((e) => id(e.from, e.to))));
+    return {
+      module: ids(insights.cycles.modules, (a, b) => `l:${a}->${b}`),
+      package: ids(insights.cycles.packages, (a, b) => `${a}->${b}`),
+      class: ids(insights.cycles.classes, (a, b) => `${a}->${b}`),
+    };
+  }, [insights]);
+  const metricSteps = useMemo(() => moduleSteps(insights.metrics.modules, colorBy), [insights, colorBy]);
   const codeLinks = useMemo(() => new Map(code.links.map((l) => [l.id, l])), [code]);
   const counts = useMemo(() => levelCounts(model, filter), [model, filter]);
   // The DI graph is only built while its tab is open.
@@ -64,7 +115,7 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
   const diLinks = useMemo(() => new Map(di.links.map((l) => [l.id, l])), [di]);
   const diCounts = useMemo(() => diLevelCounts(model, filter), [model, filter]);
   const diVisible = useMemo(() => diVisibility(model, filter).bindings, [model, filter]);
-  const problemCount = model.diagnostics.filter((d) => d.severity !== 'info').length;
+  const problemCount = problems.filter((d) => d.severity !== 'info').length;
 
   const codeLabel = useCallback(
     (id: string) => {
@@ -101,14 +152,14 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
   );
 
   const exportSnapshot = useCallback(() => {
-    const blob = new Blob([JSON.stringify(createSnapshot(model, { filter }), null, 1)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(createSnapshot(model, { filter, rules }), null, 1)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = Object.assign(document.createElement('a'), { href: url, download: snapshotFileName(model) });
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  }, [model, filter]);
+  }, [model, filter, rules]);
 
   const selectModule = useCallback((id: string) => {
     setSelection({ type: 'module', id });
@@ -155,9 +206,39 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
       if (id.startsWith('b:')) {
         const b = model.di?.bindings[Number(id.slice(2))];
         setDiScope(b?.container ? { container: b.container } : undefined);
+      } else {
+        // A missing or framework-provided type: show it with what asks for it.
+        setDiScope(undefined);
+        setDiFocus({ id, depth: 1, direction: 'both' });
       }
     },
     [model, di, diFocus],
+  );
+
+  /** Problems and Insights point into the graphs. */
+  const openLink = useCallback(
+    (l: DiagnosticLink) => {
+      if (l.view === 'module') selectModule(l.id);
+      else if (l.view === 'code') openCodeNode(l.id);
+      else openDiNode(l.id);
+    },
+    [selectModule, openCodeNode, openDiNode],
+  );
+
+  const showCycle = useCallback(
+    (c: Cycle) => {
+      setSelection(null);
+      setCycleView({ level: c.level, nodes: new Set(c.nodes), label: `${c.nodes.length} ${c.level === 'module' ? 'modules' : c.level === 'package' ? 'packages' : 'classes'}` });
+      if (c.level === 'module') {
+        setFocus(null);
+        setView('modules');
+      } else {
+        setCodeFocus(null);
+        setCodeLevel(c.level);
+        setView('code');
+      }
+    },
+    [],
   );
 
   const diNav = useMemo<DiNav>(
@@ -206,6 +287,7 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
       setCodeLevel(l);
       // A focused node belongs to one level; carry the focus over only when it maps cleanly.
       setCodeFocus(null);
+      setCycleView((c) => (c && c.level !== 'module' ? null : c));
       if (selection?.type === 'code' || selection?.type === 'code-link') setSelection(null);
     },
     [selection],
@@ -225,9 +307,11 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
       else if (e.key === '2') setView('code');
       else if (e.key === '3') setView('di');
       else if (e.key === '4') setView('libraries');
-      else if (e.key === '5') setView('problems');
+      else if (e.key === '5') setView('insights');
+      else if (e.key === '6') setView('problems');
       else if (e.key === 'Escape') {
-        if (view === 'code' && codeFocus) setCodeFocus(null);
+        if (cycleView && (view === 'modules' || view === 'code')) setCycleView(null);
+        else if (view === 'code' && codeFocus) setCodeFocus(null);
         else if (view === 'di' && diFocus) setDiFocus(null);
         else if (view === 'modules' && focus) setFocus(null);
         else setSelection(null);
@@ -235,7 +319,7 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [focus, codeFocus, diFocus, view]);
+  }, [focus, codeFocus, diFocus, view, cycleView]);
 
   // "Modules" means project modules everywhere in the UI: not root projects, not build-logic builds.
   const logic = useMemo(() => buildLogicIds(model), [model]);
@@ -267,6 +351,9 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
             </TabsTrigger>
             <TabsTrigger value="libraries" data-testid="tab-libraries">
               <Library /> Libraries
+            </TabsTrigger>
+            <TabsTrigger value="insights" data-testid="tab-insights">
+              <Lightbulb /> Insights
             </TabsTrigger>
             <TabsTrigger value="problems" data-testid="tab-problems">
               <CircleAlert /> Problems
@@ -354,13 +441,27 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
                     view={graph}
                     selection={selection?.type === 'module' || selection?.type === 'link' ? selection : null}
                     onSelect={setSelection}
-                    onFocus={(id) => setFocus({ id, depth: 1, direction: 'both' })}
+                    onFocus={(id) => {
+                      setCycleView(null);
+                      setFocus({ id, depth: 1, direction: 'both' });
+                    }}
+                    marked={filter.showCycles || moduleCycle ? cycleLinks.module : undefined}
+                    steps={colorBy === 'kind' ? undefined : metricSteps.steps}
                   />
                 ) : (
                   <div className="flex size-full items-center justify-center p-8 text-center text-sm text-muted-foreground">No modules to show with the current filters.</div>
                 )}
-                {focus && <FocusBar focus={focus} onChange={setFocus} label={model.modules.find((m) => m.id === focus.id)?.path ?? focus.id} />}
-                <GraphLegend modules={graph.modules} />
+                {moduleCycle ? (
+                  <CycleBar label={cycleView!.label} onClose={() => setCycleView(null)} />
+                ) : (
+                  focus && <FocusBar focus={focus} onChange={setFocus} label={model.modules.find((m) => m.id === focus.id)?.path ?? focus.id} />
+                )}
+                <ColorBySelect value={colorBy} onChange={setColorBy} />
+                <GraphLegend
+                  modules={graph.modules}
+                  cycles={(filter.showCycles || !!moduleCycle) && graph.links.some((l) => cycleLinks.module.has(l.id))}
+                  metric={colorBy === 'kind' ? undefined : metricSteps.legend}
+                />
               </>
             )}
             {view === 'code' && (
@@ -374,9 +475,17 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
                 onScope={setCodeScope}
                 selection={selection}
                 onSelect={setSelection}
-                onFocus={(id) => setCodeFocus({ id, depth: 1, direction: 'both' })}
+                onFocus={(id) => {
+                  setCycleView(null);
+                  setCodeFocus({ id, depth: 1, direction: 'both' });
+                }}
+                marked={filter.showCycles || codeCycle ? (codeLevel === 'package' ? cycleLinks.package : codeLevel === 'class' ? cycleLinks.class : undefined) : undefined}
               >
-                {codeFocus && <FocusBar focus={codeFocus} onChange={setCodeFocus} label={codeLabel(codeFocus.id)} />}
+                {codeCycle ? (
+                  <CycleBar label={cycleView!.label} onClose={() => setCycleView(null)} />
+                ) : (
+                  codeFocus && <FocusBar focus={codeFocus} onChange={setCodeFocus} label={codeLabel(codeFocus.id)} />
+                )}
               </CodeView>
             )}
             {view === 'di' && (
@@ -398,7 +507,24 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
             {view === 'libraries' && (
               <LibrariesView model={model} selectedId={selection?.type === 'library' ? selection.id : undefined} showBuildLogic={filter.showBuildLogic} onSelect={(id) => setSelection({ type: 'library', id })} />
             )}
-            {view === 'problems' && <ProblemsView model={model} onSelectModule={selectModule} />}
+            {view === 'insights' && (
+              <InsightsView
+                model={model}
+                insights={insights}
+                rules={rules}
+                results={ruleResults}
+                state={insightsState}
+                onState={setInsightsState}
+                onRulesChange={onRulesChange}
+                selectedId={selection?.type === 'module' || selection?.type === 'code' ? selection.id : undefined}
+                onSelectModule={(id) => setSelection({ type: 'module', id })}
+                onSelectCode={(id) => setSelection({ type: 'code', id })}
+                onShowCycle={showCycle}
+                onLink={openLink}
+                onShowProblems={() => setView('problems')}
+              />
+            )}
+            {view === 'problems' && <ProblemsView problems={problems} onSelectModule={selectModule} onLink={openLink} />}
           </main>
         </ResizablePanel>
         <ResizableHandle />
@@ -436,7 +562,10 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
         </ResizablePanel>
       </ResizablePanelGroup>
 
-      <footer className="flex h-7 shrink-0 items-center gap-4 border-t px-3 font-mono text-[11px] text-muted-foreground tabular-nums" data-testid="status-bar">
+      <footer
+        className="flex h-7 shrink-0 items-center gap-4 overflow-hidden border-t px-3 font-mono text-[11px] whitespace-nowrap text-muted-foreground tabular-nums [&>*]:shrink-0"
+        data-testid="status-bar"
+      >
         <span>{projectModules} modules</span>
         {logicModules > 0 && <span>{logicModules} build-logic modules</span>}
         <span>{moduleEdges} module dependencies</span>
@@ -453,7 +582,15 @@ export function Workspace({ model, initialFilter, origin, onRescan, onClose }: P
             {model.di.stats.unresolved > 0 && ` · ${model.di.stats.unresolved.toLocaleString()} without a provider`}
           </span>
         )}
-        <span className="ml-auto">{origin}</span>
+        {insights.cycles.modules.length + insights.cycles.packages.length > 0 && (
+          <button type="button" className="hover:text-foreground" data-testid="status-cycles" onClick={() => (setInsightsState((st) => ({ ...st, section: 'cycles' })), setView('insights'))}>
+            {insights.cycles.modules.length > 0 && `${insights.cycles.modules.length} module cycle${insights.cycles.modules.length === 1 ? '' : 's'} · `}
+            {insights.cycles.packages.length} package cycle{insights.cycles.packages.length === 1 ? '' : 's'}
+          </button>
+        )}
+        <span className="ml-auto min-w-0 !shrink truncate" title={origin}>
+          {origin}
+        </span>
       </footer>
 
       <CommandPalette
@@ -505,4 +642,61 @@ function FocusBar({ focus, onChange, label }: { focus: Focus; onChange: (f: Focu
       </Button>
     </div>
   );
+}
+
+function CycleBar({ label, onClose }: { label: string; onClose: () => void }) {
+  return (
+    <div className="absolute top-3 left-3 flex items-center gap-2 rounded-lg border bg-card px-2 py-1.5 text-xs shadow-sm" data-testid="cycle-bar">
+      <Repeat2 className="size-3.5 text-destructive" />
+      <span className="font-medium">Cycle of {label}</span>
+      <Button variant="ghost" size="icon-xs" aria-label="Show everything" onClick={onClose}>
+        <X />
+      </Button>
+    </div>
+  );
+}
+
+function ColorBySelect({ value, onChange }: { value: ColorBy; onChange: (v: ColorBy) => void }) {
+  return (
+    <div className="absolute top-3 right-14 flex items-center gap-2 rounded-lg border bg-card px-2 py-1 text-xs shadow-sm">
+      <span className="text-muted-foreground">Colour</span>
+      <Select value={value} onValueChange={(v) => onChange(v as ColorBy)}>
+        <SelectTrigger size="sm" className="h-7 w-40" aria-label="Colour modules by" data-testid="color-by">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {(Object.keys(COLOR_BY_LABEL) as ColorBy[]).map((k) => (
+            <SelectItem key={k} value={k}>
+              {COLOR_BY_LABEL[k]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/** Splits a module metric into RAMP_STEPS equal steps between its lowest and highest value. */
+function moduleSteps(rows: ModuleMetrics[], by: ColorBy): { steps: Map<string, number | undefined>; legend?: MetricLegend } {
+  const steps = new Map<string, number | undefined>();
+  if (by === 'kind') return { steps };
+  const val = (m: ModuleMetrics) => m[by];
+  const vals = rows.map(val).filter((v): v is number => v !== undefined);
+  // Instability is a ratio with fixed ends; the others run from the project's lowest to its highest value.
+  const lo = by === 'instability' ? 0 : Math.min(...vals, 0);
+  const hi = by === 'instability' ? 1 : Math.max(...vals, 0);
+  for (const m of rows) {
+    const v = val(m);
+    steps.set(m.id, v === undefined ? undefined : hi === lo ? 0 : Math.min(RAMP_STEPS - 1, Math.floor(((v - lo) / (hi - lo)) * RAMP_STEPS)));
+  }
+  const fmt = (v: number) => (by === 'instability' ? v.toFixed(1) : v.toLocaleString());
+  return {
+    steps,
+    legend: {
+      label: COLOR_BY_LABEL[by].toLowerCase(),
+      low: fmt(lo),
+      high: fmt(hi),
+      ...(by === 'instability' && vals.length < rows.length ? { missing: 'No dependencies either way' } : {}),
+    },
+  };
 }

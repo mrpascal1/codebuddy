@@ -63,6 +63,10 @@ interface Props {
   /** What is being laid out, e.g. "modules", "classes". */
   noun: string;
   groupLabel: { on: string; off: string };
+  /** Edge ids drawn as part of a cycle. */
+  marked?: ReadonlySet<string>;
+  /** Node id → colour key, replacing the nodes' own keys (recolours without a new layout). */
+  colorKeys?: ReadonlyMap<string, string>;
 }
 
 const NODE_H = 30;
@@ -79,7 +83,7 @@ function textWidth(text: string, font = FONT): number {
 }
 
 /** Cytoscape canvas with ELK layout (in a worker), zoom/fit/direction/grouping controls and selection highlighting. */
-export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectEdge, onClear, onFocus, testId, ariaLabel, noun, groupLabel }: Props) {
+export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectEdge, onClear, onFocus, testId, ariaLabel, noun, groupLabel, marked, colorKeys }: Props) {
   const { theme } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<Core | null>(null);
@@ -93,6 +97,10 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
   selectionRef.current = selection;
   const colorRef = useRef(colorOf);
   colorRef.current = colorOf;
+  const markedRef = useRef(marked);
+  markedRef.current = marked;
+  const colorKeysRef = useRef(colorKeys);
+  colorKeysRef.current = colorKeys;
 
   const elementCount = graph.nodes.length + graph.edges.length;
   const webgl = elementCount > WEBGL_THRESHOLD;
@@ -132,6 +140,7 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
     const border = token('--border');
     const hl = highlightColors(theme);
     const edgeInk = mix(muted, bg, 0.25);
+    const danger = token('--destructive');
     return [
       {
         selector: 'node[colorKey]',
@@ -189,6 +198,7 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
       { selector: 'edge[dash = "dashed"]', style: { 'line-style': 'dashed', 'line-dash-pattern': [6, 4] } },
       { selector: 'edge[dash = "dotted"]', style: { 'line-style': 'dotted' } },
       { selector: 'edge[?inferred]', style: { opacity: 0.55, 'line-style': 'dashed', 'line-dash-pattern': [2, 5] } },
+      { selector: 'edge[?cycle]', style: { 'line-color': danger, 'target-arrow-color': danger, width: 'data(cycleWidth)', 'z-index': 5 } },
       { selector: '.faded', style: { opacity: 0.15 } },
       { selector: 'edge.faded', style: { opacity: 0.06 } },
       { selector: 'edge.out', style: { 'line-color': hl.out, 'target-arrow-color': hl.out, opacity: 1, width: 2.25, 'z-index': 10 } },
@@ -301,12 +311,14 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
           els.push({ group: 'nodes', data: { id: g.id, label: g.label, parent: parentOf(g.parent), groupKey: g.colorKey, stroke: g.colorKey ? colorRef.current(g.colorKey, theme) : undefined } });
         }
         for (const n of graph.nodes) {
-          const stroke = colorRef.current(n.colorKey, theme);
+          const key = colorKeysRef.current?.get(n.id) ?? n.colorKey;
+          const stroke = colorRef.current(key, theme);
           els.push({
             group: 'nodes',
             data: {
               id: n.id,
-              colorKey: n.colorKey,
+              colorKey: key,
+              ownKey: n.colorKey,
               label: n.label,
               w: sizes.get(n.id),
               stroke,
@@ -319,7 +331,11 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
           });
         }
         for (const e of graph.edges) {
-          els.push({ group: 'edges', data: { id: e.id, source: e.source, target: e.target, width: 1.25 * (e.weight ?? 1), dash: e.dash ?? 'solid', inferred: e.inferred, inherits: e.inherits } });
+          const width = 1.25 * (e.weight ?? 1);
+          els.push({
+            group: 'edges',
+            data: { id: e.id, source: e.source, target: e.target, width, cycleWidth: Math.max(2, width), dash: e.dash ?? 'solid', inferred: e.inferred, inherits: e.inherits, cycle: markedRef.current?.has(e.id) || undefined },
+          });
         }
         cy.batch(() => {
           cy.elements().remove();
@@ -360,6 +376,29 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
     if (cy) applySelection(cy, selection, true);
   }, [selection]);
 
+  // New colour keys (e.g. colour by metric) without a new layout.
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!cy) return;
+    const card = token('--card');
+    cy.batch(() =>
+      cy.nodes('[colorKey]').forEach((n) => {
+        const key = colorKeys?.get(n.id()) ?? n.data('ownKey');
+        const stroke = colorRef.current(key, theme);
+        n.data({ colorKey: key, stroke, fill: n.data('muted') ? card : mix(card, stroke, theme === 'light' ? 0.12 : 0.22) });
+      }),
+    );
+    // theme changes are handled by the recolouring effect above
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [colorKeys]);
+
+  // Cycle marks change without a new layout.
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!cy) return;
+    cy.batch(() => cy.edges().forEach((e) => void e.data('cycle', marked?.has(e.id()) || undefined)));
+  }, [marked]);
+
   const zoomBy = (f: number) => {
     const cy = cyRef.current;
     if (!cy) return;
@@ -367,7 +406,14 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
   };
 
   return (
-    <div className="relative size-full overflow-hidden bg-background" data-testid={testId} data-nodes={graph.nodes.length} data-links={graph.edges.length} data-busy={busy}>
+    <div
+      className="relative size-full overflow-hidden bg-background"
+      data-testid={testId}
+      data-nodes={graph.nodes.length}
+      data-links={graph.edges.length}
+      data-cycle-links={marked ? graph.edges.filter((e) => marked.has(e.id)).length : 0}
+      data-busy={busy}
+    >
       <div ref={containerRef} className="size-full" role="img" aria-label={ariaLabel} />
       {busy && (
         <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">

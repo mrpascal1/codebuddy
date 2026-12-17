@@ -69,3 +69,19 @@ function parse(c: string): number[] {
   if (c.startsWith('#')) return [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
   return (c.match(/\d+/g) ?? ['0', '0', '0']).slice(0, 3).map(Number);
 }
+
+/**
+ * Ordinal blue ramp for colouring modules by a metric, low to high (checked with the data-viz validator in `--ordinal`
+ * mode: one hue, monotone lightness, the step nearest the surface clears 2:1). Dark mode runs from dark to light so
+ * "more" always reads as "stronger" against the surface.
+ */
+const RAMP = {
+  light: ['#84b9f3', '#519ced', '#257de0', '#1b64be', '#0f4a96'],
+  dark: ['#1757ac', '#2370cd', '#338ced', '#6aabf1', '#9dc8f7'],
+};
+
+export const RAMP_STEPS = 5;
+
+export function rampColor(step: number, theme: 'light' | 'dark'): string {
+  return RAMP[theme][Math.max(0, Math.min(RAMP_STEPS - 1, step))]!;
+}

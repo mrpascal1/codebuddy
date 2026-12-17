@@ -2,11 +2,20 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Module, ModuleKind } from '@/core/model';
-import { KIND_LABEL, KIND_ORDER, highlightColors, kindColor } from '@/app/graph/palette';
+import { KIND_LABEL, KIND_ORDER, RAMP_STEPS, highlightColors, kindColor, rampColor } from '@/app/graph/palette';
 import { useTheme } from '@/app/theme/ThemeProvider';
 
 /** Names every module kind on screen and explains line styles, so colour never carries meaning alone. */
-export function GraphLegend({ modules }: { modules: Module[] }) {
+export interface MetricLegend {
+  label: string;
+  /** Text at the low and high ends of the ramp. */
+  low: string;
+  high: string;
+  /** Some modules have no value (grey). */
+  missing?: string;
+}
+
+export function GraphLegend({ modules, cycles, metric }: { modules: Module[]; cycles?: boolean; metric?: MetricLegend }) {
   const { theme } = useTheme();
   // Starts collapsed so it never covers nodes on first view; every node also carries a text label.
   const [open, setOpen] = useState(false);
@@ -21,20 +30,42 @@ export function GraphLegend({ modules }: { modules: Module[] }) {
       </button>
       {open && (
         <div className="space-y-3 border-t px-3 py-2.5">
-          <ul className="space-y-1">
-            {kinds.map((k) => (
-              <li key={k} className="flex items-center gap-2">
-                <span className="inline-block h-3 w-5 rounded-[4px] border-[1.5px]" style={{ borderColor: kindColor(k, theme), background: `color-mix(in srgb, ${kindColor(k, theme)} 14%, transparent)` }} />
-                {KIND_LABEL[k]}
-              </li>
-            ))}
-          </ul>
+          {metric ? (
+            <div data-testid="metric-legend">
+              <p className="mb-1.5 text-muted-foreground">Colour: {metric.label}</p>
+              <div className="flex items-center gap-1.5">
+                <span className="tabular-nums">{metric.low}</span>
+                <span className="flex">
+                  {Array.from({ length: RAMP_STEPS }, (_, i) => (
+                    <span key={i} className="inline-block h-3 w-5 border-y-[1.5px] first:rounded-l-[4px] first:border-l-[1.5px] last:rounded-r-[4px] last:border-r-[1.5px]" style={{ borderColor: rampColor(i, theme), background: `color-mix(in srgb, ${rampColor(i, theme)} 30%, transparent)` }} />
+                  ))}
+                </span>
+                <span className="tabular-nums">{metric.high}</span>
+              </div>
+              {metric.missing && (
+                <p className="mt-1.5 flex items-center gap-2 text-muted-foreground">
+                  <span className="inline-block h-3 w-5 rounded-[4px] border-[1.5px] border-dashed" style={{ borderColor: kindColor('unknown', theme) }} />
+                  {metric.missing}
+                </p>
+              )}
+            </div>
+          ) : (
+            <ul className="space-y-1">
+              {kinds.map((k) => (
+                <li key={k} className="flex items-center gap-2">
+                  <span className="inline-block h-3 w-5 rounded-[4px] border-[1.5px]" style={{ borderColor: kindColor(k, theme), background: `color-mix(in srgb, ${kindColor(k, theme)} 14%, transparent)` }} />
+                  {KIND_LABEL[k]}
+                </li>
+              ))}
+            </ul>
+          )}
           <ul className="space-y-1">
             <LineItem label="api" width={2.5} />
             <LineItem label="implementation" width={1.5} />
             <LineItem label="compileOnly, runtimeOnly, other" width={1.5} dash="5 3" />
             <LineItem label="Tests only" width={1.5} dash="1.5 2.5" />
             <LineItem label="Conditional (inferred)" width={1.5} dash="1.5 4" faded />
+            {cycles && <LineItem label="Part of a cycle (production)" width={2} color="var(--destructive)" />}
           </ul>
           <ul className="space-y-1">
             <LineItem label="Selected: depends on" width={2.5} color={hl.out} />
