@@ -1,4 +1,5 @@
 import type { Node, Tree } from 'web-tree-sitter';
+import { QualityCollector, type MethodWork } from '@/core/quality/collect';
 import type { DeclFacts, DeclKind, FileFacts, ImportFacts, Lang, RefFacts, RefKind } from './facts';
 
 /**
@@ -10,7 +11,7 @@ export function extractFacts(path: string, lang: Lang, source: string, tree: Tre
   const c = new Collector(path, lang, source);
   if (lang === 'kotlin') new KotlinWalker(c).file(tree.rootNode);
   else new JavaWalker(c).file(tree.rootNode);
-  return c.finish(hasVisibleError(tree));
+  return c.finish(hasVisibleError(tree), tree.rootNode);
 }
 
 /**
@@ -50,6 +51,10 @@ class Collector {
   /** Type parameter names per owner, removed from refs at the end. */
   private readonly typeParams = new Map<number, Set<string>>();
   private readonly memberFns = new Map<number, Set<string>>();
+  /** Class metrics, gathered in the same walk. */
+  readonly q = new QualityCollector();
+  /** Innermost declaration being walked (refs made inside a nested one are also tagged with it). */
+  curDecl = -1;
 
   constructor(
     readonly path: string,
@@ -57,11 +62,15 @@ class Collector {
     private readonly source: string,
   ) {}
 
-  /** `node` is the name (its line is where the declaration is shown), or the declaration when it has none. */
-  declare(name: string, kind: DeclKind, node: Node, outer: number): number {
+  /**
+   * `node` is the name (its line is where the declaration is shown), or the declaration when it has none; `span`
+   * is the first and last row (0-based) of the whole declaration, annotations included.
+   */
+  declare(name: string, kind: DeclKind, node: Node, outer: number, span: [number, number], companion = false): number {
     const parent = outer >= 0 ? this.decls[outer]!.fqn : this.pkg;
     const fqn = parent ? `${parent}.${name}` : name;
     this.decls.push({ name, fqn, kind, line: node.startPosition.row + 1, outer, annotations: [] });
+    this.q.add(kind, outer, span[0], span[1], companion);
     return this.decls.length - 1;
   }
 
@@ -72,6 +81,7 @@ class Collector {
       const base = file.replace(/\.kts?$/, '');
       const jvmName = base.charAt(0).toUpperCase() + base.slice(1) + 'Kt';
       this.decls.push({ name: file, fqn: this.pkg ? `${this.pkg}.${jvmName}` : jvmName, kind: 'file', line: node.startPosition.row + 1, outer: -1, annotations: [] });
+      this.q.add('file', -1, node.startPosition.row, node.startPosition.row);
       this.facadeIdx = this.decls.length - 1;
     }
     return this.facadeIdx;
@@ -95,12 +105,17 @@ class Collector {
     if (owner < 0 || !name) return;
     const key = `${owner}\u0000${kind}\u0000${name}`;
     const r = this.refs.get(key);
+    const inner = this.curDecl >= 0 && this.curDecl !== owner ? this.curDecl : -1;
     if (r) {
       r.count++;
+      if (inner >= 0) {
+        if (!r.inner) r.inner = [inner];
+        else if (!r.inner.includes(inner)) r.inner.push(inner);
+      }
       return;
     }
     const line = node.startPosition.row + 1;
-    this.refs.set(key, { owner, name, kind, line, count: 1 });
+    this.refs.set(key, { owner, name, kind, line, count: 1, ...(inner >= 0 ? { inner: [inner] } : {}) });
     if (!(line in this.lineText)) {
       this.srcLines ??= this.source.split('\n');
       const text = (this.srcLines[line - 1] ?? '').trim().replace(/\s+/g, ' ');
@@ -108,7 +123,18 @@ class Collector {
     }
   }
 
-  finish(hasErrors: boolean): FileFacts {
+  /** Runs `walk` with `decl` as the innermost declaration. */
+  within(decl: number, walk: () => void) {
+    const prev = this.curDecl;
+    this.curDecl = decl;
+    try {
+      walk();
+    } finally {
+      this.curDecl = prev;
+    }
+  }
+
+  finish(hasErrors: boolean, root: Node): FileFacts {
     const refs: RefFacts[] = [];
     for (const r of this.refs.values()) {
       const head = r.name.split('.', 1)[0]!;
@@ -124,7 +150,13 @@ class Collector {
     for (const l of used) lines[l] = this.lineText[l]!;
     let loc = 0;
     for (const l of (this.srcLines ?? this.source.split('\n'))) if (l.trim()) loc++;
-    return { path: this.path, lang: this.lang, package: this.pkg, imports: this.imports, decls: this.decls, refs, topLevel: this.topLevel, lines, loc, hasErrors };
+    const facts: FileFacts = { path: this.path, lang: this.lang, package: this.pkg, imports: this.imports, decls: this.decls, refs, topLevel: this.topLevel, lines, loc, hasErrors };
+    try {
+      if (this.decls.length) facts.quality = this.q.finish(this.source, root);
+    } catch {
+      // Class metrics are extra: a failure here keeps the code facts.
+    }
+    return facts;
   }
 }
 
@@ -134,6 +166,12 @@ interface Ctx {
   decl: number;
   /** Kind given to type names met here (supertype lists, annotations). */
   typeKind: RefKind;
+  /** The method (function) being walked, for class metrics. */
+  m?: MethodWork;
+  /** Control-structure nesting inside `m`. */
+  depth?: number;
+  /** Inside an anonymous object (Kotlin `object :`, Java `new X() { }`): its functions are not the class's methods. */
+  lit?: boolean;
 }
 
 const TOP: Ctx = { owner: -1, decl: -1, typeKind: 'type' };
@@ -161,6 +199,7 @@ class KotlinWalker {
   }
 
   private node(n: Node, ctx: Ctx): void {
+    ctx = flow(this.c, n, 'kotlin', ctx);
     switch (n.type) {
       case 'class_declaration':
       case 'object_declaration':
@@ -169,12 +208,35 @@ class KotlinWalker {
         return this.declaration(n, ctx);
       case 'function_declaration':
       case 'property_declaration':
-        if (ctx.decl === -1) return this.topLevelMember(n);
+        if (ctx.decl === -1) return this.topLevelMember(n, ctx);
         if (n.type === 'function_declaration') {
           const fn = n.childForFieldName('name');
           if (fn) this.c.memberFunction(ctx.owner, unquote(fn.text));
+          if (fn && !ctx.m && !ctx.lit) {
+            const m = this.c.q.method(ctx.decl, unquote(fn.text), fn, n.startPosition.row, n.endPosition.row, ktParams(n), false, ktOverride(n));
+            return this.children(n, { ...ctx, m, depth: 0 });
+          }
+        } else if (ctx.m) {
+          for (const nm of ktPropertyNames(n)) ctx.m.locals.add(nm);
+        } else if (!ctx.lit) {
+          for (const nm of ktPropertyNames(n)) this.c.q.field(ctx.decl, nm, false);
         }
         break;
+      case 'class_parameter':
+        if (!ctx.m && !ctx.lit && ctx.decl >= 0 && hasToken(n, ['val', 'var'])) {
+          const id = n.namedChildren.find((x) => x?.type === 'identifier');
+          if (id) this.c.q.field(ctx.decl, unquote(id.text), false);
+        }
+        break;
+      case 'parameter':
+      case 'variable_declaration':
+        if (ctx.m) {
+          const id = n.namedChildren.find((x) => x?.type === 'identifier');
+          if (id) ctx.m.locals.add(unquote(id.text));
+        }
+        break;
+      case 'object_literal':
+        return this.children(n, { ...ctx, lit: true });
       case 'user_type':
         return this.userType(n, ctx, ctx.typeKind);
       case 'annotation':
@@ -191,7 +253,9 @@ class KotlinWalker {
         return this.navigation(n, ctx, false);
       case 'identifier': {
         const name = unquote(n.text);
-        if (isTypeLike(name) && !SKIP_IDENTIFIER_PARENT_KT.has(n.parent?.type ?? '')) this.c.ref(ctx.owner, name, 'expr', n);
+        const skip = SKIP_IDENTIFIER_PARENT_KT.has(n.parent?.type ?? '');
+        if (isTypeLike(name) && !skip) this.c.ref(ctx.owner, name, 'expr', n);
+        else if (ctx.m && !skip) ctx.m.uses.add(name);
         return;
       }
       case 'annotated_expression':
@@ -201,7 +265,7 @@ class KotlinWalker {
         break;
       case 'enum_entry':
         // The entry name is not a reference; its arguments and body may hold some.
-        for (const ch of n.namedChildren) if (ch && ch.type !== 'identifier') this.node(ch, ctx);
+        for (const ch of n.namedChildren) if (ch && ch.type !== 'identifier') this.node(ch, { ...ctx, lit: true });
         return;
     }
     this.children(n, ctx);
@@ -221,18 +285,20 @@ class KotlinWalker {
     const nameNode = n.childForFieldName(n.type === 'type_alias' ? 'type' : 'name');
     const name = nameNode ? unquote(nameNode.text) : n.type === 'companion_object' ? 'Companion' : '';
     if (!name) return this.children(n, ctx);
-    const idx = this.c.declare(name, kotlinKind(n), nameNode ?? n, ctx.decl);
+    const idx = this.c.declare(name, kotlinKind(n), nameNode ?? n, ctx.decl, [n.startPosition.row, n.endPosition.row], n.type === 'companion_object');
     const top = ctx.decl === -1;
     const inner: Ctx = { owner: top ? idx : ctx.owner, decl: idx, typeKind: 'type' };
-    for (let i = 0; i < n.childCount; i++) {
-      const ch = n.child(i);
-      if (!ch || !ch.isNamed) continue;
-      const field = n.fieldNameForChild(i);
-      if (field === 'name' || (n.type === 'type_alias' && field === 'type')) continue;
-      if (ch.type === 'modifiers') this.modifiers(ch, inner, idx);
-      else if (ch.type === 'delegation_specifiers') this.supertypes(ch, inner, top);
-      else this.node(ch, inner);
-    }
+    this.c.within(idx, () => {
+      for (let i = 0; i < n.childCount; i++) {
+        const ch = n.child(i);
+        if (!ch || !ch.isNamed) continue;
+        const field = n.fieldNameForChild(i);
+        if (field === 'name' || (n.type === 'type_alias' && field === 'type')) continue;
+        if (ch.type === 'modifiers') this.modifiers(ch, inner, idx);
+        else if (ch.type === 'delegation_specifiers') this.supertypes(ch, inner, top);
+        else this.node(ch, inner);
+      }
+    });
   }
 
   /**
@@ -269,8 +335,15 @@ class KotlinWalker {
       let fnCtx = ctx;
       if (ctx.decl !== -1) this.c.memberFunction(ctx.owner, name);
       if (ctx.decl === -1) {
-        fnCtx = { owner: this.c.facade(n), decl: -1, typeKind: 'type' };
+        fnCtx = { owner: this.c.facade(n), decl: -1, typeKind: 'type', m: ctx.m, depth: ctx.depth, lit: ctx.lit };
         if (!this.c.topLevel.includes(name)) this.c.topLevel.push(name);
+      }
+      if (!ctx.m && !ctx.lit) {
+        const decl = ctx.decl === -1 ? fnCtx.owner : ctx.decl;
+        const args = tokens.slice(kw + 2).find((t) => t.type === 'value_arguments');
+        const start = (annotations[0] ?? n).startPosition.row;
+        const m = this.c.q.method(decl, name, tokens[kw + 1]!, start, n.endPosition.row, args?.namedChildren.filter((x) => x?.type === 'value_argument').length ?? 0, false, false);
+        fnCtx = { ...fnCtx, m, depth: 0 };
       }
       for (const a of annotations) this.annotation(a, fnCtx);
       for (const rest of tokens.slice(kw + 2)) {
@@ -282,16 +355,18 @@ class KotlinWalker {
     const word = tokens[kw]!.text;
     const kind: DeclKind = mods.includes('annotation') ? 'annotation' : mods.includes('enum') ? 'enum' : word === 'interface' ? 'interface' : word === 'object' ? 'object' : 'class';
     const nameNode = tokens[kw + 1]!;
-    const idx = this.c.declare(unquote(nameNode.text), kind, nameNode, ctx.decl);
+    const idx = this.c.declare(unquote(nameNode.text), kind, nameNode, ctx.decl, [(annotations[0] ?? n).startPosition.row, n.endPosition.row]);
     const inner: Ctx = { owner: ctx.decl === -1 ? idx : ctx.owner, decl: idx, typeKind: 'type' };
-    for (const a of annotations) {
-      const an = this.annotation(a, inner);
-      if (an) this.c.decls[idx]!.annotations.push(an);
-    }
-    for (const rest of tokens.slice(kw + 2)) {
-      if (rest.type === 'lambda_literal') for (const ch of rest.namedChildren) ch && this.node(ch, inner);
-      else this.node(rest, inner);
-    }
+    this.c.within(idx, () => {
+      for (const a of annotations) {
+        const an = this.annotation(a, inner);
+        if (an) this.c.decls[idx]!.annotations.push(an);
+      }
+      for (const rest of tokens.slice(kw + 2)) {
+        if (rest.type === 'lambda_literal') for (const ch of rest.namedChildren) ch && this.node(ch, inner);
+        else this.node(rest, inner);
+      }
+    });
     return true;
   }
 
@@ -312,13 +387,20 @@ class KotlinWalker {
         if (!s) continue;
         if (s.type === 'constructor_invocation') {
           const t = s.namedChildren.find((x) => x?.type === 'user_type');
-          if (t) this.userType(t, ctx, top ? 'extends' : 'type');
+          if (t) {
+            this.userType(t, ctx, top ? 'extends' : 'type');
+            this.c.q.super(ctx.decl, this.typeName(t), true);
+          }
           for (const rest of s.namedChildren) if (rest && rest !== t) this.node(rest, ctx);
         } else if (s.type === 'user_type') {
           this.userType(s, ctx, top ? 'supertype' : 'type');
+          this.c.q.super(ctx.decl, this.typeName(s), undefined);
         } else if (s.type === 'explicit_delegation') {
           const t = s.namedChildren.find((x) => x?.type === 'user_type');
-          if (t) this.userType(t, ctx, top ? 'supertype' : 'type');
+          if (t) {
+            this.userType(t, ctx, top ? 'supertype' : 'type');
+            this.c.q.super(ctx.decl, this.typeName(t), false);
+          }
           for (const rest of s.namedChildren) if (rest && rest !== t) this.node(rest, ctx);
         } else this.node(s, ctx);
       }
@@ -326,7 +408,7 @@ class KotlinWalker {
   }
 
   /** Top-level `fun` / `val`: owned by the file facade, and recorded so imports of it resolve. */
-  private topLevelMember(n: Node) {
+  private topLevelMember(n: Node, ctx: Ctx) {
     const owner = this.c.facade(n);
     let name = n.childForFieldName('name')?.text;
     if (!name && n.type === 'property_declaration') {
@@ -337,7 +419,18 @@ class KotlinWalker {
       const nm = unquote(name);
       if (!this.c.topLevel.includes(nm)) this.c.topLevel.push(nm);
     }
-    this.children(n, { owner, decl: -1, typeKind: 'type' });
+    let inner: Ctx = { owner, decl: -1, typeKind: 'type', m: ctx.m, depth: ctx.depth, lit: ctx.lit };
+    if (ctx.m || ctx.lit) {
+      // A local function or variable inside a top-level function's body.
+      if (n.type === 'property_declaration' && ctx.m) for (const nm of ktPropertyNames(n)) ctx.m.locals.add(nm);
+    } else if (n.type === 'function_declaration') {
+      const fn = n.childForFieldName('name');
+      if (fn) inner = { ...inner, m: this.c.q.method(owner, unquote(fn.text), fn, n.startPosition.row, n.endPosition.row, ktParams(n), false, false), depth: 0 };
+    } else {
+      for (const nm of ktPropertyNames(n)) this.c.q.field(owner, nm, false);
+      this.c.q.span(owner, n);
+    }
+    this.children(n, inner);
   }
 
   /** `Foo`, `Outer.Inner<T>`: the dotted name is the reference, type arguments are walked. */
@@ -384,7 +477,13 @@ class KotlinWalker {
     if (callee?.type === 'identifier') {
       const name = unquote(callee.text);
       if (isTypeLike(name)) this.c.ref(ctx.owner, name, 'expr', callee);
-      else if (!ALL_CAPS.test(name)) this.c.ref(ctx.owner, name, 'call', callee);
+      else if (!ALL_CAPS.test(name)) {
+        this.c.ref(ctx.owner, name, 'call', callee);
+        if (ctx.m) {
+          ctx.m.ownCalls.add(name);
+          ctx.m.calls.add(name);
+        }
+      }
     } else if (callee?.type === 'navigation_expression') {
       this.navigation(callee, ctx, true);
     } else if (callee) this.node(callee, ctx);
@@ -399,6 +498,7 @@ class KotlinWalker {
     const segs = pureChain(n);
     if (segs) {
       chainRef(this.c, ctx.owner, segs, n, isCallee);
+      if (ctx.m) chainUse(ctx.m, segs, isCallee);
       return;
     }
     const named = n.namedChildren.filter((x): x is Node => !!x);
@@ -410,6 +510,7 @@ class KotlinWalker {
       if (member.type === 'identifier') {
         const name = unquote(member.text);
         if (isCallee && !CAPITALISED.test(name)) this.c.ref(ctx.owner, name, 'call', member);
+        if (ctx.m) memberUse(ctx.m, name, isCallee, receiver?.type === 'this_expression');
       } else this.node(member, ctx);
     }
   }
@@ -525,9 +626,54 @@ class JavaWalker {
   }
 
   private node(n: Node, ctx: Ctx): void {
+    ctx = flow(this.c, n, 'java', ctx);
     const kind = JAVA_DECLS[n.type];
     if (kind) return this.declaration(n, kind, ctx);
     switch (n.type) {
+      case 'method_declaration': {
+        const name = n.childForFieldName('name');
+        if (!name || ctx.m || ctx.lit || ctx.decl < 0) break;
+        const params = n.childForFieldName('parameters')?.namedChildren.filter((x) => x?.type === 'formal_parameter' || x?.type === 'spread_parameter').length ?? 0;
+        const isStatic = javaModifier(n, 'static');
+        const m = this.c.q.method(ctx.decl, name.text, name, n.startPosition.row, n.endPosition.row, params, isStatic, javaAnnotated(n, 'Override'));
+        return this.children(n, { ...ctx, m, depth: 0 });
+      }
+      case 'field_declaration':
+      case 'constant_declaration':
+        if (!ctx.m && !ctx.lit && ctx.decl >= 0) {
+          const isStatic = javaModifier(n, 'static') || n.type === 'constant_declaration' || this.c.decls[ctx.decl]!.kind === 'interface';
+          for (const v of n.childrenForFieldName('declarator')) {
+            const id = v.childForFieldName('name');
+            if (id) this.c.q.field(ctx.decl, id.text, isStatic);
+          }
+        }
+        break;
+      case 'local_variable_declaration':
+        if (ctx.m) for (const v of n.childrenForFieldName('declarator')) {
+          const id = v.childForFieldName('name');
+          if (id) ctx.m.locals.add(id.text);
+        }
+        break;
+      case 'formal_parameter':
+      case 'catch_formal_parameter':
+      case 'spread_parameter':
+      case 'enhanced_for_statement':
+      case 'resource':
+        if (ctx.m) {
+          const id = n.childForFieldName('name') ?? n.namedChildren.find((x) => x?.type === 'variable_declarator')?.childForFieldName('name');
+          if (id) ctx.m.locals.add(id.text);
+        }
+        break;
+      case 'lambda_expression':
+        if (ctx.m) {
+          const ps = n.childForFieldName('parameters');
+          if (ps?.type === 'identifier') ctx.m.locals.add(ps.text);
+          else if (ps?.type === 'inferred_parameters') for (const id of ps.namedChildren) if (id) ctx.m.locals.add(id.text);
+        }
+        break;
+      case 'object_creation_expression':
+      case 'enum_constant':
+        return this.children(n, { ...ctx, lit: true });
       case 'type_identifier': {
         if (n.text !== 'var') this.c.ref(ctx.owner, n.text, ctx.typeKind, n);
         return;
@@ -563,9 +709,15 @@ class JavaWalker {
         const name = n.childForFieldName('name');
         if (obj) {
           const segs = pureChain(obj);
-          if (segs) chainRef(this.c, ctx.owner, segs, obj, false);
-          else this.node(obj, ctx);
+          if (segs) {
+            chainRef(this.c, ctx.owner, segs, obj, false);
+            if (ctx.m) chainUse(ctx.m, segs, false);
+          } else this.node(obj, ctx);
         } else if (name && !ALL_CAPS.test(name.text)) this.c.ref(ctx.owner, name.text, 'call', name);
+        if (ctx.m && name) {
+          ctx.m.calls.add(name.text);
+          if (!obj || obj.type === 'this') ctx.m.ownCalls.add(name.text);
+        }
         for (let i = 0; i < n.childCount; i++) {
           const ch = n.child(i);
           const f = n.fieldNameForChild(i);
@@ -575,9 +727,14 @@ class JavaWalker {
       }
       case 'field_access': {
         const segs = pureChain(n);
-        if (segs) return chainRef(this.c, ctx.owner, segs, n, false);
+        if (segs) {
+          if (ctx.m) chainUse(ctx.m, segs, false);
+          return chainRef(this.c, ctx.owner, segs, n, false);
+        }
         const obj = n.childForFieldName('object');
         if (obj) this.node(obj, ctx);
+        const field = n.childForFieldName('field');
+        if (ctx.m && obj?.type === 'this' && field) ctx.m.thisUses.add(field.text);
         return;
       }
       case 'method_reference': {
@@ -590,7 +747,9 @@ class JavaWalker {
         return;
       }
       case 'identifier': {
-        if (isTypeLike(n.text) && !SKIP_IDENTIFIER_PARENT_JAVA.has(n.parent?.type ?? '')) this.c.ref(ctx.owner, n.text, 'expr', n);
+        const skip = SKIP_IDENTIFIER_PARENT_JAVA.has(n.parent?.type ?? '');
+        if (isTypeLike(n.text) && !skip) this.c.ref(ctx.owner, n.text, 'expr', n);
+        else if (ctx.m && !skip) ctx.m.uses.add(n.text);
         return;
       }
     }
@@ -609,30 +768,43 @@ class JavaWalker {
   private declaration(n: Node, kind: DeclKind, ctx: Ctx) {
     const nameNode = n.childForFieldName('name');
     if (!nameNode) return this.children(n, ctx);
-    const idx = this.c.declare(nameNode.text, kind, nameNode, ctx.decl);
+    const idx = this.c.declare(nameNode.text, kind, nameNode, ctx.decl, [n.startPosition.row, n.endPosition.row]);
     const top = ctx.decl === -1;
     const inner: Ctx = { owner: top ? idx : ctx.owner, decl: idx, typeKind: 'type' };
-    for (let i = 0; i < n.childCount; i++) {
-      const ch = n.child(i);
-      if (!ch || !ch.isNamed) continue;
-      const field = n.fieldNameForChild(i);
-      if (field === 'name') continue;
-      if (ch.type === 'modifiers') {
-        for (const m of ch.namedChildren) {
-          if (!m) continue;
-          if (m.type === 'annotation' || m.type === 'marker_annotation') {
-            const a = this.annotation(m, inner);
-            if (a) this.c.decls[idx]!.annotations.push(a);
-          } else this.node(m, inner);
+    this.c.within(idx, () => {
+      for (let i = 0; i < n.childCount; i++) {
+        const ch = n.child(i);
+        if (!ch || !ch.isNamed) continue;
+        const field = n.fieldNameForChild(i);
+        if (field === 'name') continue;
+        if (ch.type === 'modifiers') {
+          for (const m of ch.namedChildren) {
+            if (!m) continue;
+            if (m.type === 'annotation' || m.type === 'marker_annotation') {
+              const a = this.annotation(m, inner);
+              if (a) this.c.decls[idx]!.annotations.push(a);
+            } else this.node(m, inner);
+          }
+        } else if (field === 'superclass' || ch.type === 'superclass') {
+          for (const t of javaTypeNames(ch)) this.c.q.super(idx, t, true);
+          this.node(ch, { ...inner, typeKind: top ? 'extends' : 'type' });
+        } else if (field === 'interfaces' || ch.type === 'super_interfaces') {
+          for (const t of javaTypeNames(ch)) this.c.q.super(idx, t, false);
+          this.node(ch, { ...inner, typeKind: top ? 'implements' : 'type' });
+        } else if (ch.type === 'extends_interfaces') {
+          for (const t of javaTypeNames(ch)) this.c.q.super(idx, t, false);
+          this.node(ch, { ...inner, typeKind: top ? 'extends' : 'type' });
+        } else {
+          if (kind === 'record' && ch.type === 'formal_parameters') {
+            for (const p of ch.namedChildren) {
+              const id = p?.childForFieldName('name');
+              if (id) this.c.q.field(idx, id.text, false);
+            }
+          }
+          this.node(ch, inner);
         }
-      } else if (field === 'superclass' || ch.type === 'superclass') {
-        this.node(ch, { ...inner, typeKind: top ? 'extends' : 'type' });
-      } else if (field === 'interfaces' || ch.type === 'super_interfaces') {
-        this.node(ch, { ...inner, typeKind: top ? 'implements' : 'type' });
-      } else if (ch.type === 'extends_interfaces') {
-        this.node(ch, { ...inner, typeKind: top ? 'extends' : 'type' });
-      } else this.node(ch, inner);
-    }
+      }
+    });
   }
 
   private annotation(n: Node, ctx: Ctx): string | undefined {
@@ -657,4 +829,98 @@ function scopedTypeName(n: Node): string {
     }
   }
   return parts.join('.');
+}
+
+/** Adds `n`'s decision points for class metrics and returns the context for its children (one level deeper when it nests). */
+function flow(c: Collector, n: Node, lang: Lang, ctx: Ctx): Ctx {
+  const nest = c.q.flow(n, lang, ctx.m, ctx.decl >= 0 ? ctx.decl : ctx.owner);
+  if (!nest || !ctx.m) return ctx;
+  const depth = (ctx.depth ?? 0) + 1;
+  if (depth > ctx.m.depth) ctx.m.depth = depth;
+  return { ...ctx, depth };
+}
+
+/** `a.b.c` read in a method: `a` may be a field; a called last segment is a method name. */
+function chainUse(m: MethodWork, segs: string[], isCallee: boolean) {
+  const head = segs[0]!;
+  if (head === 'this' && segs.length > 1) {
+    const f = segs[1]!;
+    if (isCallee && segs.length === 2) {
+      m.ownCalls.add(f);
+      m.calls.add(f);
+    } else m.thisUses.add(f);
+    return;
+  }
+  if (!CAPITALISED.test(head)) m.uses.add(head);
+  const last = segs[segs.length - 1]!;
+  if (isCallee && !CAPITALISED.test(last)) m.calls.add(last);
+}
+
+/** `x.name` where `x` is not a plain chain: `this.name` is a field (or an own method when called). */
+function memberUse(m: MethodWork, name: string, isCallee: boolean, onThis: boolean) {
+  if (isCallee) {
+    if (CAPITALISED.test(name)) return;
+    m.calls.add(name);
+    if (onThis) m.ownCalls.add(name);
+  } else if (onThis) m.thisUses.add(name);
+}
+
+function hasToken(n: Node, types: string[]): boolean {
+  for (let i = 0; i < n.childCount; i++) {
+    const ch = n.child(i);
+    if (ch && !ch.isNamed && types.includes(ch.type)) return true;
+  }
+  return false;
+}
+
+function ktParams(fn: Node): number {
+  const ps = fn.namedChildren.find((x) => x?.type === 'function_value_parameters');
+  return ps ? ps.namedChildren.filter((x) => x?.type === 'parameter').length : 0;
+}
+
+function ktOverride(fn: Node): boolean {
+  const mods = fn.namedChildren.find((x) => x?.type === 'modifiers');
+  return !!mods?.namedChildren.some((m) => m?.type === 'member_modifier' && m.text === 'override');
+}
+
+/** Names a Kotlin property declares (`val a`, `val (a, b)`). */
+function ktPropertyNames(n: Node): string[] {
+  const out: string[] = [];
+  for (const ch of n.namedChildren) {
+    if (ch?.type === 'variable_declaration') {
+      const id = ch.namedChildren.find((x) => x?.type === 'identifier');
+      if (id) out.push(unquote(id.text));
+    } else if (ch?.type === 'multi_variable_declaration') {
+      for (const v of ch.namedChildren) {
+        const id = v?.namedChildren.find((x) => x?.type === 'identifier');
+        if (id) out.push(unquote(id.text));
+      }
+    }
+  }
+  return out;
+}
+
+function javaModifier(n: Node, word: string): boolean {
+  const mods = n.namedChildren.find((x) => x?.type === 'modifiers');
+  return !!mods && hasToken(mods, [word]);
+}
+
+function javaAnnotated(n: Node, name: string): boolean {
+  const mods = n.namedChildren.find((x) => x?.type === 'modifiers');
+  return !!mods?.namedChildren.some((m) => (m?.type === 'marker_annotation' || m?.type === 'annotation') && m.childForFieldName('name')?.text === name);
+}
+
+/** Type names in a Java `extends` / `implements` clause. */
+function javaTypeNames(n: Node): string[] {
+  const out: string[] = [];
+  const visit = (t: Node) => {
+    if (t.type === 'type_identifier') out.push(t.text);
+    else if (t.type === 'scoped_type_identifier') out.push(scopedTypeName(t));
+    else if (t.type === 'generic_type') {
+      const head = t.namedChildren[0];
+      if (head) out.push(head.type === 'scoped_type_identifier' ? scopedTypeName(head) : head.text);
+    } else if (t.type === 'type_list') for (const ch of t.namedChildren) if (ch) visit(ch);
+  };
+  for (const ch of n.namedChildren) if (ch) visit(ch);
+  return out;
 }

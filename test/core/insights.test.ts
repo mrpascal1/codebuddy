@@ -6,7 +6,7 @@ import { evaluateRules, matchLibrary, matchModule, matchName, parseRules, parseR
 import { codeGraph } from '@/core/graph/codeGraph';
 import { DEFAULT_FILTER, moduleGraph } from '@/core/graph/moduleGraph';
 import type { ProjectModel } from '@/core/model';
-import { createSnapshot, parseSnapshot } from '@/core/snapshot';
+import { SNAPSHOT_VERSION, createSnapshot, parseSnapshot } from '@/core/snapshot';
 import { analyzeFolderWithCode, fixturePath } from '../helpers/analyze';
 
 describe('graph algorithms', () => {
@@ -246,7 +246,7 @@ describe('insights on the synthetic project', () => {
     const rules: ArchRule[] = RULE_TEMPLATES.slice(0, 2).map((t) => t.make());
     const text = JSON.stringify(createSnapshot(model, { filter: DEFAULT_FILTER, rules }));
     const back = parseSnapshot(text);
-    expect(back.version).toBe(4);
+    expect(back.version).toBe(SNAPSHOT_VERSION);
     expect(back.settings.rules).toEqual(rules);
     // Derived results are not stored.
     expect(text).not.toContain('module-cycle');

@@ -149,7 +149,8 @@ export interface Diagnostic {
     | 'di-scope-mismatch'
     | 'di-cycle'
     | 'di-unused-provider'
-    | 'rule-violation';
+    | 'rule-violation'
+    | 'highly-problematic-class';
   message: string;
   /** Modules the problem affects (the same finding is reported once, not once per module). */
   modules?: string[];
@@ -162,7 +163,8 @@ export interface Diagnostic {
 
 /** A node in one of the graph views: `di` node ids (`b:3`, `c:hc:SingletonComponent`), `code` node ids (`p:…`, `c:12`), `module` ids. */
 export interface DiagnosticLink {
-  view: 'module' | 'code' | 'di';
+  /** `quality`: id is a class-metrics unit index. */
+  view: 'module' | 'code' | 'di' | 'quality';
   id: string;
   label: string;
 }

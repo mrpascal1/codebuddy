@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Boxes, CircleAlert, CircleUserRound, Download, Library, Lightbulb, Network, Shapes, Syringe } from 'lucide-react';
+import { Boxes, CircleAlert, CircleUserRound, Download, Gauge, Library, Lightbulb, Network, Shapes, SlidersHorizontal, Syringe } from 'lucide-react';
 import { bindingLabel, bindingNodeId, containerNodeId } from '@/core/graph/diGraph';
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command';
 import type { ProjectModel } from '@/core/model';
 import { KindDot } from './parts';
 
-export type WorkspaceView = 'modules' | 'code' | 'di' | 'libraries' | 'insights' | 'problems';
+export type WorkspaceView = 'modules' | 'code' | 'di' | 'libraries' | 'insights' | 'quality' | 'problems';
 
 /** Classes are only listed once something is typed, and at most this many. */
 const MAX_CLASSES = 40;
@@ -23,9 +23,10 @@ interface Props {
   onView: (v: WorkspaceView) => void;
   onExport: () => void;
   onAbout: () => void;
+  onThresholds: () => void;
 }
 
-export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary, onClass, onDi, onView, onExport, onAbout }: Props) {
+export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary, onClass, onDi, onView, onExport, onAbout, onThresholds }: Props) {
   const [query, setQuery] = useState('');
   const run = (f: () => void) => () => {
     onOpenChange(false);
@@ -71,8 +72,14 @@ export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary,
             <CommandItem onSelect={run(() => onView('insights'))}>
               <Lightbulb /> Insights: cycles, metrics, rules <CommandShortcut>5</CommandShortcut>
             </CommandItem>
+            <CommandItem value="quality class metrics coupling cohesion complexity size treemap sunburst" onSelect={run(() => onView('quality'))}>
+              <Gauge /> Quality: class metrics and maps <CommandShortcut>6</CommandShortcut>
+            </CommandItem>
             <CommandItem onSelect={run(() => onView('problems'))}>
-              <CircleAlert /> Problems <CommandShortcut>6</CommandShortcut>
+              <CircleAlert /> Problems <CommandShortcut>7</CommandShortcut>
+            </CommandItem>
+            <CommandItem value="edit quality thresholds levels" onSelect={run(onThresholds)}>
+              <SlidersHorizontal /> Edit quality thresholds
             </CommandItem>
             <CommandItem onSelect={run(onExport)}>
               <Download /> Save analysis as JSON

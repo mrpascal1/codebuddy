@@ -1,5 +1,5 @@
 import type { Scope } from '@/core/gradle/config';
-import type { DeclKind, Lang } from './facts';
+import type { DeclKind, Lang, MethodQuality } from './facts';
 
 /** One Java or Kotlin file in the code graph. */
 export interface CodeFile {
@@ -61,10 +61,49 @@ export interface CodeEdge {
   inferred?: boolean;
 }
 
+/**
+ * Size and complexity of one class (top-level or nested) or Kotlin file facade, measured when the file was parsed.
+ * Coupling, inheritance depth and levels are worked out from these and the class graph when the model is opened.
+ */
+export interface QualityUnit {
+  /** Index into CodeModel.classes of the top-level class it is (or sits in). */
+  cls: number;
+  /** `Outer.Inner` for nested classes, else the class name. */
+  name: string;
+  /** Unit index of the enclosing class, -1 at top level. */
+  parent: number;
+  kind: DeclKind;
+  line: number;
+  endLine: number;
+  loc: number;
+  nof: number;
+  nosf: number;
+  nom: number;
+  nosm: number;
+  norm: number;
+  wmc: number;
+  maxCc: number;
+  rfc: number;
+  lcom4?: number;
+  methods: MethodQuality[];
+  /** In-project superclass (unit index). */
+  superClass?: number;
+  /** In-project interfaces it implements or extends (unit indices). */
+  interfaces?: number[];
+  /** Extends a class from outside the project (its depth there is unknown). */
+  extExtends?: true;
+  /** Nested units only: classes (CodeModel.classes indices) it uses itself. */
+  uses?: number[];
+  /** Nested units only: distinct outside classes it uses. */
+  libUses?: number;
+}
+
 export interface CodeModel {
   files: CodeFile[];
   classes: CodeClass[];
   edges: CodeEdge[];
+  /** Class metrics; missing in analyses saved before they existed. */
+  quality?: QualityUnit[];
   stats: {
     /** Files whose syntax had errors (facts may be incomplete). */
     filesWithErrors: number;

@@ -14,6 +14,7 @@ import type { ProjectModel } from '@/core/model';
 import { DEFAULT_SCAN_OPTIONS, type ScanOptions } from '@/core/scan/ignore';
 import type { Snapshot } from '@/core/snapshot';
 import type { ArchRule } from '@/core/analysis/rules';
+import type { Thresholds } from '@/core/quality/levels';
 
 type Screen =
   | { kind: 'home' }
@@ -32,10 +33,13 @@ export function App() {
   const [carryFilter, setCarryFilter] = useState<GraphFilter>(DEFAULT_FILTER);
   // Architecture rules belong to the session: they survive a re-scan, and a snapshot brings its own.
   const [rules, setRules] = useState<ArchRule[]>([]);
+  // Edited quality thresholds (only those that differ from the defaults), kept like rules.
+  const [thresholds, setThresholds] = useState<Partial<Thresholds>>({});
 
   const openSnapshot = (s: Snapshot) => {
     const when = s.createdAt ? new Date(s.createdAt).toLocaleString() : 'unknown date';
     setRules(s.settings.rules);
+    setThresholds(s.settings.thresholds);
     setScreen({ kind: 'workspace', model: s.model, filter: s.settings.filter, origin: `Saved analysis from ${when}`, run: ++runs });
   };
 
@@ -51,6 +55,7 @@ export function App() {
               onOpen={(source) => {
                 setCarryFilter(DEFAULT_FILTER);
                 setRules([]);
+                setThresholds({});
                 setScreen({ kind: 'analyzing', source });
               }}
               onSnapshot={openSnapshot}
@@ -81,6 +86,8 @@ export function App() {
               initialFilter={screen.filter}
               rules={rules}
               onRulesChange={setRules}
+              thresholds={thresholds}
+              onThresholdsChange={setThresholds}
               origin={screen.origin}
               onRescan={
                 screen.source?.origin === 'handle'

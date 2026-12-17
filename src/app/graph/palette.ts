@@ -85,3 +85,25 @@ export const RAMP_STEPS = 5;
 export function rampColor(step: number, theme: 'light' | 'dark'): string {
   return RAMP[theme][Math.max(0, Math.min(RAMP_STEPS - 1, step))]!;
 }
+
+/**
+ * Class-quality levels, low → very high: green, dark green, yellow, orange, red (CodeMR's order). Checked with the
+ * data-viz validator per mode (light on white: CVD ΔE ≥ 11.0, normal ≥ 17.9; dark on #262626: CVD ≥ 8.1, normal
+ * ≥ 15.5). Low and medium-high sit under 3:1 on white, so the level is always written next to the colour too.
+ */
+const LEVEL_COLORS = {
+  light: ['#7cc77a', '#1f8a3c', '#d9b000', '#e8641c', '#a8192f'],
+  dark: ['#5cb562', '#2a7e40', '#bf9800', '#d4581d', '#b0285e'],
+};
+
+export function levelColor(level: number | undefined, theme: 'light' | 'dark'): string {
+  if (level === undefined) return theme === 'light' ? '#c4c4c4' : '#555555';
+  return LEVEL_COLORS[theme][Math.max(0, Math.min(4, level))]!;
+}
+
+/** Text colour that reads on a level fill. */
+export function levelInk(level: number | undefined, theme: 'light' | 'dark'): string {
+  // Dark ink on the light green and the yellow, white on the rest (both themes).
+  if (level === undefined) return theme === 'light' ? '#1a1a1a' : '#f0f0f0';
+  return level === 0 || level === 2 ? '#0b0b0b' : '#ffffff';
+}

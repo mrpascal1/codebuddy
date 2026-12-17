@@ -1,6 +1,6 @@
 import type { Diagnostic, ProjectModel } from '@/core/model';
 import type { FileFacts, ImportFacts, RefFacts } from './facts';
-import type { CodeClass, CodeEdge, CodeEdgeKind, CodeFile, CodeModel } from './model';
+import type { CodeClass, CodeEdge, CodeEdgeKind, CodeFile, CodeModel, QualityUnit } from './model';
 import { moduleLocator, placeFile } from './sourceSets';
 
 /**
@@ -63,6 +63,10 @@ export function resolveCode(model: ModelInput, all: FileFacts[], parseMs = 0): {
   /** Per class: simple name → fqn of its nested declarations, for unqualified use inside it. */
   const nestedNames = new Map<number, Map<string, string>>();
   const idCount = new Map<string, number>();
+  /** Class metrics: units (classes, nested classes, file facades), per kept file decl index → unit (-1: none). */
+  const units: QualityUnit[] = [];
+  const declUnit: number[][] = [];
+  const unitByFqn = new Map<string, number[]>();
 
   const addFqn = (fqn: string, cls: number) => {
     const list = byFqn.get(fqn);
@@ -122,6 +126,39 @@ export function resolveCode(model: ModelInput, all: FileFacts[], parseMs = 0): {
       }
       addFqn(d.fqn, map[i]!);
     });
+    const um: number[] = [];
+    f.decls.forEach((d, i) => {
+      const q = f.quality?.[i];
+      if (!q || d.kind === 'typealias') return void (um[i] = -1);
+      // A companion object is part of its outer class.
+      if (q.companion && d.outer >= 0) return void (um[i] = um[d.outer]!);
+      const parent = d.outer >= 0 ? um[d.outer]! : -1;
+      const u: QualityUnit = {
+        cls: map[i]!,
+        name: parent >= 0 ? `${units[parent]!.name}.${d.name}` : d.name,
+        parent,
+        kind: d.kind,
+        line: d.line,
+        endLine: q.endLine,
+        loc: q.loc,
+        nof: q.nof,
+        nosf: q.nosf,
+        nom: q.nom,
+        nosm: q.nosm,
+        norm: q.norm,
+        wmc: q.wmc,
+        maxCc: q.maxCc,
+        rfc: q.rfc,
+        ...(q.lcom4 !== undefined ? { lcom4: q.lcom4 } : {}),
+        methods: q.methods,
+      };
+      um[i] = units.length;
+      units.push(u);
+      const list = unitByFqn.get(d.fqn);
+      if (list) list.push(um[i]!);
+      else unitByFqn.set(d.fqn, [um[i]!]);
+    });
+    declUnit.push(um);
     const facade = f.decls.findIndex((d) => d.kind === 'file');
     if (facade >= 0) for (const fn of f.topLevel) {
       const key = f.package ? `${f.package}.${fn}` : fn;
@@ -214,30 +251,78 @@ export function resolveCode(model: ModelInput, all: FileFacts[], parseMs = 0): {
   const importFor = (imports: ImportFacts[], simple: string) =>
     imports.find((i) => !i.wildcard && (i.alias ?? i.name.slice(i.name.lastIndexOf('.') + 1)) === simple);
 
+  /** What a written name refers to: classes in the project (`fqn` when found by name), an outside class, or nothing. */
+  type Lookup = { targets: number[]; fqn?: string } | { pkg: string; display: string } | undefined;
+
   for (let fi = 0; fi < facts.length; fi++) {
     const f = facts[fi]!;
     const map = declClass[fi]!;
+    const um = declUnit[fi]!;
     const wildcards = f.imports.filter((i) => i.wildcard);
+    const nestedUses = new Map<number, Set<number>>();
+    const nestedLib = new Map<number, Set<string>>();
     for (const r of f.refs) {
       references += r.count;
       const owner = map[r.owner]!;
-      const ctx: Ctx = { facts: f, fileIdx: fi, owner };
-      const text = f.lines[r.line] ?? '';
-      const segs = r.name.split('.');
+      const res = lookup(r.kind, r.name, { facts: f, fileIdx: fi, owner });
+      if (!res) continue;
+      if ('targets' in res) {
+        resolved += r.count;
+        const text = f.lines[r.line] ?? '';
+        for (const t of res.targets) addEdge(owner, t, res.fqn && r.kind !== 'call' ? edgeKind(r, classes[owner]!, classes[t]!) : 'uses', r, text, res.targets.length > 1);
+      } else {
+        external += r.count;
+        addExternal(owner, res.pkg, res.display);
+      }
+      // Coupling of nested classes, from the uses made inside them.
+      for (const d of r.inner ?? []) {
+        const u = um[d] ?? -1;
+        if (u < 0 || units[u]!.parent < 0) continue;
+        if ('targets' in res) {
+          let s = nestedUses.get(u);
+          if (!s) nestedUses.set(u, (s = new Set()));
+          for (const t of res.targets) if (t !== owner) s.add(t);
+        } else {
+          let s = nestedLib.get(u);
+          if (!s) nestedLib.set(u, (s = new Set()));
+          s.add(`${res.pkg}.${res.display}`);
+        }
+      }
+    }
+    for (const [u, s] of nestedUses) if (s.size) units[u]!.uses = [...s].sort((a, b) => a - b);
+    for (const [u, s] of nestedLib) units[u]!.libUses = s.size;
+
+    // Supertypes of every class, nested ones included, for inheritance depth and children.
+    f.decls.forEach((_, i) => {
+      const u = um[i] ?? -1;
+      const q = f.quality?.[i];
+      if (u < 0 || !q || q.companion) return;
+      const unit = units[u]!;
+      for (const s of q.supers) {
+        const res = lookup('type', s.name, { facts: f, fileIdx: fi, owner: map[i]! });
+        const cands = res && 'targets' in res && res.fqn ? unitByFqn.get(res.fqn) : undefined;
+        const target = cands?.find((c) => classes[units[c]!.cls]!.module === classes[unit.cls]!.module) ?? cands?.[0];
+        if (target === undefined || target === u) {
+          if (s.extends) unit.extExtends = true;
+          continue;
+        }
+        const isClass = s.extends ?? units[target]!.kind !== 'interface';
+        if (isClass && unit.superClass === undefined && units[target]!.kind !== 'interface') unit.superClass = target;
+        else if (!(unit.interfaces ??= []).includes(target)) unit.interfaces.push(target);
+      }
+    });
+
+    function lookup(kind: RefFacts['kind'], name: string, ctx: Ctx): Lookup {
+      const segs = name.split('.');
       const head = segs[0]!;
 
-      if (r.kind === 'call') {
+      if (kind === 'call') {
         const targets = resolveCall(head);
-        if (targets.length) {
-          resolved += r.count;
-          const picked = pick(targets, ctx);
-          for (const t of picked) addEdge(owner, t, 'uses', r, text, picked.length > 1);
-        }
-        continue;
+        return targets.length ? { targets: pick(targets, ctx) } : undefined;
       }
 
       let fqn: string | undefined;
-      const nested = nestedNames.get(owner)?.get(head);
+      const nested = nestedNames.get(ctx.owner)?.get(head);
       const imp = importFor(f.imports, head);
       if (nested) fqn = nested;
       else if (imp && byFqn.has(imp.name)) fqn = imp.name;
@@ -265,21 +350,13 @@ export function resolveCode(model: ModelInput, all: FileFacts[], parseMs = 0): {
 
       if (fqn) {
         const full = extend(fqn, segs.slice(1));
-        const targets = pick(byFqn.get(full)!, ctx);
-        resolved += r.count;
-        for (const t of targets) addEdge(owner, t, edgeKind(r, classes[owner]!, classes[t]!), r, text, targets.length > 1);
-        continue;
+        return { targets: pick(byFqn.get(full)!, ctx), fqn: full };
       }
 
       // `HomeHeader()`, `AppButton()`: capitalised calls are often top-level (Composable) functions, not classes.
-      if (r.kind === 'expr' && segs.length === 1) {
+      if (kind === 'expr' && segs.length === 1) {
         const fns = resolveCall(head);
-        if (fns.length) {
-          resolved += r.count;
-          const picked = pick(fns, ctx);
-          for (const t of picked) addEdge(owner, t, 'uses', r, text, picked.length > 1);
-          continue;
-        }
+        if (fns.length) return { targets: pick(fns, ctx) };
       }
 
       // Outside the project.
@@ -291,10 +368,10 @@ export function resolveCode(model: ModelInput, all: FileFacts[], parseMs = 0): {
         pkg = parts.slice(0, firstCap >= 0 ? firstCap : parts.length - 1).join('.');
       } else if (!CAPITALISED.test(head)) {
         const firstCap = segs.findIndex((s) => CAPITALISED.test(s));
-        if (firstCap < 0) continue;
+        if (firstCap < 0) return undefined;
         pkg = segs.slice(0, firstCap).join('.');
       } else if (BUILTINS.has(head)) {
-        continue;
+        return undefined;
       } else {
         const outside = wildcards.filter((w) => !packages.has(w.name));
         if (outside.length === 1) {
@@ -303,8 +380,7 @@ export function resolveCode(model: ModelInput, all: FileFacts[], parseMs = 0): {
           pkg = parts.slice(0, firstCap >= 0 ? firstCap : parts.length).join('.');
         } else pkg = '';
       }
-      external += r.count;
-      addExternal(owner, pkg, display);
+      return { pkg, display };
     }
 
     function resolveCall(name: string): number[] {
@@ -339,6 +415,7 @@ export function resolveCode(model: ModelInput, all: FileFacts[], parseMs = 0): {
     files,
     classes,
     edges,
+    ...(units.length ? { quality: units } : {}),
     stats: {
       filesWithErrors: files.filter((f) => f.hasErrors).length,
       references,

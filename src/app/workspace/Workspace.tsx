@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CircleAlert, Crosshair, Download, Ellipsis, FolderOpen, Library, Lightbulb, Network, RefreshCw, Repeat2, Search, Shapes, Syringe, X } from 'lucide-react';
+import { CircleAlert, Crosshair, Download, Ellipsis, FolderOpen, Gauge, Library, Lightbulb, Network, RefreshCw, Repeat2, Search, Shapes, Syringe, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -18,6 +18,12 @@ import type { ModuleMetrics } from '@/core/analysis/metrics';
 import type { ArchRule } from '@/core/analysis/rules';
 import type { DiagnosticLink } from '@/core/model';
 import { InsightsView, type InsightsState } from '@/app/insights/InsightsView';
+import { QualityView } from '@/app/quality/QualityView';
+import { QualityInspector } from '@/app/quality/QualityInspector';
+import { ThresholdsDialog } from '@/app/quality/ThresholdsDialog';
+import { DEFAULT_QUALITY_STATE, type QualityState } from '@/app/quality/qualityModel';
+import { overridesOf, withOverrides, type Thresholds } from '@/core/quality/levels';
+import { classQuality, qualityProblems, rowLevels } from '@/core/quality/metrics';
 import { RAMP_STEPS } from '@/app/graph/palette';
 import { ModuleGraphCanvas } from '@/app/graph/ModuleGraphCanvas';
 import { CodeTree } from '@/app/code/CodeTree';
@@ -60,6 +66,9 @@ interface Props {
   /** Architecture rules (kept by the app, so they survive a re-scan). */
   rules: ArchRule[];
   onRulesChange: (rules: ArchRule[]) => void;
+  /** Edited quality thresholds (only those that differ from the defaults), kept by the app like rules. */
+  thresholds: Partial<Thresholds>;
+  onThresholdsChange: (t: Partial<Thresholds>) => void;
   /** Where the model came from, for the status bar. */
   origin: string;
   onRescan?: (filter: GraphFilter) => void;
@@ -67,7 +76,7 @@ interface Props {
   onAbout: () => void;
 }
 
-export function Workspace({ model, initialFilter, rules, onRulesChange, origin, onRescan, onClose, onAbout }: Props) {
+export function Workspace({ model, initialFilter, rules, onRulesChange, thresholds, onThresholdsChange, origin, onRescan, onClose, onAbout }: Props) {
   const [view, setView] = useState<WorkspaceView>('modules');
   const [filter, setFilter] = useState(initialFilter);
   const [selection, setSelection] = useState<Selection>(null);
@@ -82,10 +91,28 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, origin, 
   const [insightsState, setInsightsState] = useState<InsightsState>({ section: 'cycles', cycleLevel: 'module', metricsLevel: 'modules' });
   const [cycleView, setCycleView] = useState<CycleView | null>(null);
   const [colorBy, setColorBy] = useState<ColorBy>('kind');
+  const [qualityState, setQualityState] = useState<QualityState>(DEFAULT_QUALITY_STATE);
+  const [thresholdsOpen, setThresholdsOpen] = useState(false);
 
   const insights = useMemo(() => insightsOf(model), [model]);
   const ruleResults = useMemo(() => evaluateRules(model, rules), [model, rules]);
-  const problems = useMemo(() => allProblems(model, ruleResults), [model, ruleResults]);
+  const limits = useMemo(() => withOverrides(thresholds), [thresholds]);
+  const quality = useMemo(() => classQuality(model, filter), [model, filter]);
+  const qualityLevels = useMemo(() => new Map(quality.rows.map((r) => [r.unit, rowLevels(r, limits)])), [quality, limits]);
+  const qualityIssues = useMemo(() => qualityProblems(model, limits), [model, limits]);
+  const problems = useMemo(() => allProblems(model, ruleResults, qualityIssues), [model, ruleResults, qualityIssues]);
+  const modulePaths = useMemo(() => new Map(model.modules.map((m) => [m.id, m.build ? `${m.build} ${m.path}` : m.path])), [model]);
+  const modulePath = useCallback((id: string) => modulePaths.get(id) ?? id, [modulePaths]);
+  // Top-level class index → its quality unit, for the Code tab's class inspector.
+  const topUnits = useMemo(() => new Map(quality.rows.filter((r) => r.u.parent < 0).map((r) => [r.u.cls, r.unit])), [quality]);
+  const topUnitLevels = useCallback(
+    (ci: number) => {
+      const unit = topUnits.get(ci);
+      const levels = unit === undefined ? undefined : qualityLevels.get(unit);
+      return unit === undefined || !levels ? undefined : { unit, levels };
+    },
+    [topUnits, qualityLevels],
+  );
 
   const choices = useMemo(() => variantChoices(model), [model]);
   const moduleCycle = cycleView?.level === 'module' ? cycleView.nodes : undefined;
@@ -153,14 +180,19 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, origin, 
   );
 
   const exportSnapshot = useCallback(() => {
-    const blob = new Blob([JSON.stringify(createSnapshot(model, { filter, rules }), null, 1)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(createSnapshot(model, { filter, rules, thresholds }), null, 1)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = Object.assign(document.createElement('a'), { href: url, download: snapshotFileName(model) });
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  }, [model, filter, rules]);
+  }, [model, filter, rules, thresholds]);
+
+  const selectQuality = useCallback((unit: number) => {
+    setSelection({ type: 'quality', id: String(unit) });
+    setView('quality');
+  }, []);
 
   const selectModule = useCallback((id: string) => {
     setSelection({ type: 'module', id });
@@ -221,9 +253,10 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, origin, 
     (l: DiagnosticLink) => {
       if (l.view === 'module') selectModule(l.id);
       else if (l.view === 'code') openCodeNode(l.id);
+      else if (l.view === 'quality') selectQuality(Number(l.id));
       else openDiNode(l.id);
     },
-    [selectModule, openCodeNode, openDiNode],
+    [selectModule, openCodeNode, openDiNode, selectQuality],
   );
 
   const showCycle = useCallback(
@@ -309,7 +342,8 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, origin, 
       else if (e.key === '3') setView('di');
       else if (e.key === '4') setView('libraries');
       else if (e.key === '5') setView('insights');
-      else if (e.key === '6') setView('problems');
+      else if (e.key === '6') setView('quality');
+      else if (e.key === '7') setView('problems');
       else if (e.key === 'Escape') {
         if (cycleView && (view === 'modules' || view === 'code')) setCycleView(null);
         else if (view === 'code' && codeFocus) setCodeFocus(null);
@@ -355,6 +389,9 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, origin, 
             </TabsTrigger>
             <TabsTrigger value="insights" data-testid="tab-insights">
               <Lightbulb /> Insights
+            </TabsTrigger>
+            <TabsTrigger value="quality" data-testid="tab-quality">
+              <Gauge /> Quality
             </TabsTrigger>
             <TabsTrigger value="problems" data-testid="tab-problems">
               <CircleAlert /> Problems
@@ -525,6 +562,20 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, origin, 
                 onShowProblems={() => setView('problems')}
               />
             )}
+            {view === 'quality' && (
+              <QualityView
+                model={model}
+                report={quality}
+                levels={qualityLevels}
+                thresholds={limits}
+                state={qualityState}
+                onState={setQualityState}
+                selectedUnit={selection?.type === 'quality' ? Number(selection.id) : undefined}
+                onSelect={(unit) => setSelection({ type: 'quality', id: String(unit) })}
+                onThresholds={() => setThresholdsOpen(true)}
+                modulePath={modulePath}
+              />
+            )}
             {view === 'problems' && <ProblemsView problems={problems} onSelectModule={selectModule} onLink={openLink} />}
           </main>
         </ResizablePanel>
@@ -548,6 +599,7 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, origin, 
                 setSelection({ type: 'code', id });
               },
               di: { onNode: openDiNode, visible: diVisible },
+              quality: { of: (ci) => topUnitLevels(ci), open: selectQuality },
             }}
             diLinks={diLinks}
             diLabel={diLabel}
@@ -559,6 +611,19 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, origin, 
             }}
             onShowCode={showModuleCode}
             onClose={() => setSelection(null)}
+            renderQuality={(unit) => (
+              <QualityInspector
+                key={unit}
+                model={model}
+                unit={unit}
+                report={quality}
+                levels={qualityLevels}
+                thresholds={limits}
+                onSelect={(u) => setSelection({ type: 'quality', id: String(u) })}
+                onOpenCode={(ci) => openCodeNode(`c:${ci}`)}
+                onModule={selectModule}
+              />
+            )}
           />
         </ResizablePanel>
       </ResizablePanelGroup>
@@ -608,7 +673,9 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, origin, 
         onView={setView}
         onExport={exportSnapshot}
         onAbout={onAbout}
+        onThresholds={() => setThresholdsOpen(true)}
       />
+      <ThresholdsDialog open={thresholdsOpen} onOpenChange={setThresholdsOpen} thresholds={limits} onChange={(t) => onThresholdsChange(overridesOf(t))} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { parseRules, type ArchRule } from './analysis/rules';
 import { DEFAULT_FILTER, type GraphFilter } from './graph/moduleGraph';
 import type { ProjectModel } from './model';
+import { parseThresholds, type Thresholds } from './quality/levels';
 
 /**
  * A saved analysis. Nothing is stored in the browser, so this file is how results, filters and architecture rules
@@ -9,14 +10,16 @@ import type { ProjectModel } from './model';
 export const SNAPSHOT_FORMAT = 'codebuddy-snapshot';
 /**
  * 2 added the Java/Kotlin code graph (`model.code`), 3 the dependency-injection graph (`model.di`), 4 architecture
- * rules (`settings.rules`). Older files still open, without what came later. Cycles, metrics and DI checks are not
- * stored: they are worked out again when a snapshot is opened.
+ * rules (`settings.rules`), 5 class metrics (`model.code.quality`) and edited quality thresholds
+ * (`settings.thresholds`, only those that differ from the defaults). Older files still open, without what came
+ * later. Cycles, metrics, levels and DI checks are not stored: they are worked out again when a snapshot is opened.
  */
-export const SNAPSHOT_VERSION = 4;
+export const SNAPSHOT_VERSION = 5;
 
 export interface SnapshotSettings {
   filter: GraphFilter;
   rules: ArchRule[];
+  thresholds: Partial<Thresholds>;
 }
 
 export interface Snapshot {
@@ -27,8 +30,14 @@ export interface Snapshot {
   settings: SnapshotSettings;
 }
 
-export function createSnapshot(model: ProjectModel, settings: { filter: GraphFilter; rules?: ArchRule[] }, now = new Date()): Snapshot {
-  return { format: SNAPSHOT_FORMAT, version: SNAPSHOT_VERSION, createdAt: now.toISOString(), model, settings: { filter: settings.filter, rules: settings.rules ?? [] } };
+export function createSnapshot(model: ProjectModel, settings: { filter: GraphFilter; rules?: ArchRule[]; thresholds?: Partial<Thresholds> }, now = new Date()): Snapshot {
+  return {
+    format: SNAPSHOT_FORMAT,
+    version: SNAPSHOT_VERSION,
+    createdAt: now.toISOString(),
+    model,
+    settings: { filter: settings.filter, rules: settings.rules ?? [], thresholds: settings.thresholds ?? {} },
+  };
 }
 
 export function snapshotFileName(model: ProjectModel, now = new Date()): string {
@@ -71,12 +80,18 @@ export function parseSnapshot(text: string): Snapshot {
     if (r.errors.length) throw new SnapshotError(`The snapshot's architecture rules can't be read: ${r.errors[0]}`);
     rules = r.rules;
   }
+  let thresholds: Partial<Thresholds> = {};
+  if (settings.thresholds !== undefined) {
+    const t = parseThresholds(settings.thresholds);
+    if (t.errors.length) throw new SnapshotError(`The snapshot's quality thresholds can't be read: ${t.errors[0]}.`);
+    thresholds = t.thresholds;
+  }
   return {
     format: SNAPSHOT_FORMAT,
     version: data.version,
     createdAt: typeof data.createdAt === 'string' ? data.createdAt : '',
     model: model as unknown as ProjectModel,
-    settings: { filter, rules },
+    settings: { filter, rules, thresholds },
   };
 }
 
@@ -92,6 +107,16 @@ function checkCode(code: unknown, moduleIds: Set<unknown>) {
     if (typeof e.from !== 'number' || typeof e.to !== 'number' || !classes[e.from] || !classes[e.to]) throw damaged('has a reference that points nowhere');
   }
   if (!isObj(code.stats)) throw damaged('is incomplete');
+  if (code.quality !== undefined) {
+    if (!Array.isArray(code.quality)) throw damaged('has unreadable class metrics');
+    const units = code.quality.length;
+    for (const u of code.quality as { cls?: unknown; parent?: unknown; loc?: unknown; methods?: unknown; superClass?: unknown }[]) {
+      if (typeof u.cls !== 'number' || !classes[u.cls] || typeof u.parent !== 'number' || u.parent >= units || typeof u.loc !== 'number' || !Array.isArray(u.methods)) {
+        throw damaged('has class metrics that point nowhere');
+      }
+      if (u.superClass !== undefined && (typeof u.superClass !== 'number' || u.superClass >= units)) throw damaged('has class metrics that point nowhere');
+    }
+  }
 }
 
 function checkDi(di: unknown, code: unknown) {

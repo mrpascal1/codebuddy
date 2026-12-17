@@ -120,7 +120,7 @@ export function ProblemRow({ d, onSelectModule, onLink, compact }: { d: Diagnost
         {d.evidence && <EvidenceLine ev={d.evidence} />}
         {links.length > 0 && (
           <div className="flex flex-wrap items-center gap-1">
-            <span className="text-xs text-muted-foreground">{links[0]!.view === 'di' ? 'In the DI graph' : 'In the code graph'}</span>
+            <span className="text-xs text-muted-foreground">{links[0]!.view === 'di' ? 'In the DI graph' : links[0]!.view === 'quality' ? 'In Quality' : 'In the code graph'}</span>
             {links.map((l) => (
               <Button key={`${l.view}:${l.id}`} variant="outline" size="xs" className="h-6 max-w-64 font-mono text-[11px]" onClick={() => onLink(l)} data-testid="problem-link">
                 <span className="truncate">{l.label}</span>

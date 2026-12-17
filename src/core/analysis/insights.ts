@@ -28,7 +28,7 @@ export function insightsOf(model: ProjectModel): Insights {
   return i;
 }
 
-export type ProblemCategory = 'build' | 'code' | 'cycles' | 'di' | 'rules';
+export type ProblemCategory = 'build' | 'code' | 'cycles' | 'di' | 'rules' | 'quality';
 
 export const CATEGORY_LABEL: Record<ProblemCategory, string> = {
   build: 'Build files',
@@ -36,22 +36,24 @@ export const CATEGORY_LABEL: Record<ProblemCategory, string> = {
   cycles: 'Cycles',
   di: 'Dependency injection',
   rules: 'Rules',
+  quality: 'Class quality',
 };
 
-export const CATEGORY_ORDER: ProblemCategory[] = ['build', 'code', 'cycles', 'di', 'rules'];
+export const CATEGORY_ORDER: ProblemCategory[] = ['build', 'code', 'cycles', 'di', 'rules', 'quality'];
 
 export function problemCategory(d: Diagnostic): ProblemCategory {
   if (d.code === 'module-cycle' || d.code === 'package-cycle') return 'cycles';
   if (d.code.startsWith('di-')) return 'di';
   if (d.code === 'rule-violation') return 'rules';
+  if (d.code === 'highly-problematic-class') return 'quality';
   if (d.code === 'undeclared-module-use' || d.code === 'possibly-unused-dependency') return 'code';
   return 'build';
 }
 
-/** Problems from the scan, then cycles, DI checks and rule breaks. */
-export function allProblems(model: ProjectModel, rules: RuleResult[]): Diagnostic[] {
+/** Problems from the scan, then cycles, DI checks, rule breaks and class-quality warnings. */
+export function allProblems(model: ProjectModel, rules: RuleResult[], quality: Diagnostic[] = []): Diagnostic[] {
   const ins = insightsOf(model);
-  return [...model.diagnostics, ...ins.cycleProblems, ...ins.di, ...rules.flatMap((r) => r.violations)];
+  return [...model.diagnostics, ...ins.cycleProblems, ...ins.di, ...rules.flatMap((r) => r.violations), ...quality];
 }
 
 export { evaluateRules };

@@ -26,6 +26,8 @@ export type Selection =
   /** A node of the DI view: `c:` container, `b:` binding, `m:` missing type, `n:` framework-provided type. */
   | { type: 'di'; id: string }
   | { type: 'di-link'; id: string }
+  /** A class in the Quality tab: id is its class-metrics unit index. */
+  | { type: 'quality'; id: string }
   | null;
 
 interface Props {
@@ -43,9 +45,11 @@ interface Props {
   /** Open the Code tab on a module. */
   onShowCode: (moduleId: string) => void;
   onClose: () => void;
+  /** Details of a class in the Quality tab. */
+  renderQuality: (unit: number) => React.ReactNode;
 }
 
-export function Inspector({ model, selection, links, codeLinks, codeLabel, codeNav, diLinks, diLabel, diNav, onSelect, onFocus, onShowCode, onClose }: Props) {
+export function Inspector({ model, selection, links, codeLinks, codeLabel, codeNav, diLinks, diLabel, diNav, onSelect, onFocus, onShowCode, onClose, renderQuality }: Props) {
   const modules = useMemo(() => new Map(model.modules.map((m) => [m.id, m])), [model]);
   const body = (() => {
     if (!selection) return <Nothing />;
@@ -56,6 +60,7 @@ export function Inspector({ model, selection, links, codeLinks, codeLabel, codeN
     if (selection.type === 'code') return <CodeNodeDetails key={selection.id} model={model} id={selection.id} nav={codeNav} />;
     if (selection.type === 'code-link') return <CodeLinkDetails model={model} link={codeLinks.get(selection.id)} label={codeLabel} nav={codeNav} />;
     if (selection.type === 'di') return <DiNodeDetails key={selection.id} model={model} id={selection.id} nav={diNav} />;
+    if (selection.type === 'quality') return renderQuality(Number(selection.id));
     if (selection.type === 'di-link') return <DiLinkDetails model={model} link={diLinks.get(selection.id)} label={diLabel} nav={diNav} />;
     if (selection.type === 'link') return <LinkDetails model={model} id={selection.id} links={links} modules={modules} onSelect={onSelect} onNode={codeNav.onNode} diNav={diNav} />;
     return <LibraryDetails model={model} id={selection.id} modules={modules} onSelect={onSelect} />;

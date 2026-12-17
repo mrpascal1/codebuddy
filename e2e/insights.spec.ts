@@ -103,11 +103,11 @@ test('Insights: rules from a template, the JSON editor, rules files and the snap
   await shot(page, `insights-rules-${browserName}`);
 
   // Turning a rule off removes its breaks from Problems.
-  await page.keyboard.press('6');
+  await page.keyboard.press('7');
   await expect(page.getByTestId('problem-category-rules')).toContainText('2');
   await page.keyboard.press('5');
   await page.getByTestId('rule-enabled').first().click();
-  await page.keyboard.press('6');
+  await page.keyboard.press('7');
   await expect(page.getByTestId('problem-category-rules')).toContainText('1');
 
   // The JSON editor: broken JSON is refused, valid JSON replaces the list.
@@ -156,7 +156,7 @@ test('Insights: rules from a template, the JSON editor, rules files and the snap
 test('Problems: DI health checks by category, with jumps into the DI graph', async ({ page, browserName }) => {
   const errors = await openApp(page);
   await openFolder(page, fixture('insights'));
-  await page.keyboard.press('6');
+  await page.keyboard.press('7');
   await expect(page.getByTestId('problem-category-di')).toContainText('6');
   await expect(page.getByTestId('problem-category-cycles')).toContainText('2');
   // Only DI problems.

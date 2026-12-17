@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, ChevronRight, Crosshair } from 'lucide-react';
+import { ArrowRight, ChevronRight, Crosshair, Gauge } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -10,6 +10,9 @@ import { codeIndex, packageNodeId, shortPackage, type CodeIndex, type CodeLink }
 import type { ProjectModel } from '@/core/model';
 import { EvidenceLine, KindDot, SectionTitle } from '@/app/workspace/parts';
 import { ClassDiSection } from '@/app/di/DiInspector';
+import { LevelBadge } from '@/app/quality/LevelBadge';
+import { ATTRIBUTE_LABEL, ATTRIBUTE_ORDER } from '@/core/quality/levels';
+import type { RowLevels } from '@/core/quality/metrics';
 
 const KIND_TEXT: Record<string, string> = {
   class: 'Class',
@@ -30,6 +33,8 @@ export interface CodeNav {
   onFocus: (id: string) => void;
   /** Open a node of the DI tab, and the bindings the filter shows. */
   di?: { onNode: (id: string) => void; visible: Set<number> };
+  /** Class quality levels (top-level class index → its unit and levels) and the way to the Quality tab. */
+  quality?: { of: (classIndex: number) => { unit: number; levels: RowLevels } | undefined; open: (unit: number) => void };
 }
 
 /** A group of class-to-class references to one target (class, file or package), expandable to each reference. */
@@ -298,6 +303,7 @@ export function CodeNodeDetails({ model, id, nav }: { model: ProjectModel; id: s
           {first.annotations.length > 0 && <Fact label="Annotations">{<span className="font-mono">{first.annotations.map((a) => `@${a}`).join(' ')}</span>}</Fact>}
           {first.nested.length > 0 && <Fact label="Nested">{<span className="font-mono">{first.nested.join(', ')}</span>}</Fact>}
         </dl>
+        <ClassQualitySection classIndex={Number(id.slice(2))} nav={nav} />
       </>
     );
   } else if (data.kind === 'f') {
@@ -469,5 +475,29 @@ export function ModuleLinkCodeUse({ model, edges, from, to, onNode }: { model: P
         <RefList idx={idx} groups={groups} empty="" onNode={onNode} />
       )}
     </div>
+  );
+}
+
+/** The class's quality levels, with the way to its full metrics. */
+function ClassQualitySection({ classIndex, nav }: { classIndex: number; nav: CodeNav }) {
+  const q = nav.quality?.of(classIndex);
+  if (!q) return null;
+  return (
+    <section className="space-y-2" data-testid="code-quality">
+      <SectionTitle>Quality</SectionTitle>
+      <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 text-xs">
+        <span className="font-medium">Overall</span>
+        <LevelBadge level={q.levels.overall} className="justify-self-start" />
+        {ATTRIBUTE_ORDER.map((a) => (
+          <div key={a} className="contents">
+            <span className="text-muted-foreground">{ATTRIBUTE_LABEL[a]}</span>
+            <LevelBadge level={q.levels.attr[a]} className="justify-self-start" />
+          </div>
+        ))}
+      </div>
+      <Button variant="outline" size="sm" onClick={() => nav.quality!.open(q.unit)} data-testid="code-open-quality">
+        <Gauge data-icon="inline-start" /> Open in Quality
+      </Button>
+    </section>
   );
 }
