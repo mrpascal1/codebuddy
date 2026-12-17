@@ -1,0 +1,108 @@
+# Pushing a version tag (for example `git tag v1.0.0 && git push origin v1.0.0`) builds CodeBuddy,
+# tests it, publishes a GitHub release with the single-file app attached, and updates the hosted
+# copy on GitHub Pages. The tag must match the version in package.json.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Check the tag matches package.json
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+      # The browser tests open dist/index.html from file://, exactly as a downloaded copy is used.
+      - name: Browser tests (Chromium)
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test --project=chromium
+
+      - name: Prepare release files
+        run: |
+          mkdir -p release site
+          cp dist/index.html release/codebuddy.html
+          cp dist/THIRD-PARTY-NOTICES.txt LICENSE release/
+          (cd release && sha256sum codebuddy.html > codebuddy.html.sha256)
+          cp dist/index.html site/index.html
+          cp release/codebuddy.html release/codebuddy.html.sha256 release/THIRD-PARTY-NOTICES.txt LICENSE site/
+
+      - name: Write release notes
+        run: |
+          notes=".github/release-notes/$GITHUB_REF_NAME.md"
+          {
+            if [ -f "$notes" ]; then cat "$notes"; echo; fi
+            cat <<EOF
+          ## Download and run
+
+          1. Download **codebuddy.html** below.
+          2. Open it in Chrome, Edge, Firefox or Safari (double-click, or drag it into a browser window).
+          3. Choose your Android project folder. Everything runs inside your browser; nothing is uploaded or stored.
+
+          No install, no server and no internet connection are needed.
+          Prefer not to download? The same version runs at https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/
+
+          **Verify the download (optional):** put \`codebuddy.html.sha256\` next to the file and run
+          \`shasum -a 256 -c codebuddy.html.sha256\` (macOS) or \`sha256sum -c codebuddy.html.sha256\` (Linux).
+
+          CodeBuddy is licensed under GPL-3.0-only; the source for this release is the \`$GITHUB_REF_NAME\` tag.
+          The bundled open-source libraries and their licenses are listed in \`THIRD-PARTY-NOTICES.txt\`.
+          EOF
+          } > release-notes.md
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            release/codebuddy.html \
+            release/codebuddy.html.sha256 \
+            release/THIRD-PARTY-NOTICES.txt \
+            --title "CodeBuddy $GITHUB_REF_NAME" \
+            --notes-file release-notes.md \
+            --verify-tag
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  pages:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

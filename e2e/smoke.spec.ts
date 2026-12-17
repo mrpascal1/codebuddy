@@ -3,7 +3,8 @@ import { openApp } from './app';
 
 test('loads from file:// with no errors', async ({ page }) => {
   const errors = await openApp(page);
-  expect(page.url()).toMatch(/^file:\/\//);
+  // CODEBUDDY_URL may point at a served copy (the GitHub Pages one); otherwise it must be file://.
+  if (!process.env.CODEBUDDY_URL) expect(page.url()).toMatch(/^file:\/\//);
   await page.waitForTimeout(300);
   expect(errors).toEqual([]);
 });

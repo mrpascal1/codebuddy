@@ -1,7 +1,7 @@
 {
   "name": "codebuddy",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Offline Android dependency graph analyzer (Gradle modules, Java/Kotlin classes, Dagger/Hilt and Koin DI) in a single HTML file.",
   "type": "module",
   "scripts": {
@@ -52,5 +52,6 @@
     "vite": "^8.4.4",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
-  }
+  },
+  "license": "GPL-3.0-only"
 }

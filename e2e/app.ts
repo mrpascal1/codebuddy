@@ -1,7 +1,9 @@
 import { expect, type Page } from '@playwright/test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const APP_URL = pathToFileURL(fileURLToPath(new URL('../dist/index.html', import.meta.url))).href;
+/** CODEBUDDY_URL runs the suite against another copy, e.g. a downloaded release file or a served one. */
+export const APP_URL =
+  process.env.CODEBUDDY_URL ?? pathToFileURL(fileURLToPath(new URL('../dist/index.html', import.meta.url))).href;
 export const fixture = (name: string) => fileURLToPath(new URL(`../test/fixtures/synthetic/${name}`, import.meta.url));
 
 /** Opens the app from disk and fails the test on any page error or console error. */

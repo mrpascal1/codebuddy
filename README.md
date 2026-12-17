@@ -1,8 +1,14 @@
 # CodeBuddy
 
-Offline Android dependency-graph analyzer. Open `dist/index.html` straight from disk (no server, no network) in Chrome, Edge, Firefox or Safari, pick an Android project folder, and explore Gradle module, class, package, library and DI (Dagger/Hilt, Koin) graphs.
+Offline Android dependency-graph analyzer. One HTML file: open it straight from disk (no server, no network) in Chrome, Edge, Firefox or Safari, pick an Android project folder, and explore Gradle module, class, package, library and DI (Dagger/Hilt, Koin) graphs and class quality metrics.
 
 Nothing is uploaded and nothing is stored in the browser. Keep results with JSON export/import.
+
+## Download
+**[Download codebuddy.html](https://github.com/mrpascal1/codebuddy/releases/latest/download/codebuddy.html)** (latest release), then double-click it or drag it into a browser window. No install, no build and no internet connection needed.
+
+- Or use it without downloading: **https://mrpascal1.github.io/codebuddy/** (the same file; it still runs entirely in your browser).
+- Every release, with notes and a SHA-256 checksum (`codebuddy.html.sha256`), is on the [Releases page](https://github.com/mrpascal1/codebuddy/releases). To check a download: `shasum -a 256 -c codebuddy.html.sha256` (macOS) or `sha256sum -c codebuddy.html.sha256` (Linux), with both files in the same folder.
 
 ## What works today
 - **Gradle model, read statically (Gradle is never run):** `settings.gradle(.kts)` includes and project dirs, Kotlin DSL and Groovy build scripts, version catalogs (`libs.versions.toml` and extra catalogs from settings), typesafe project accessors, `buildSrc` constants and `ext` values.
@@ -36,7 +42,7 @@ Nothing is uploaded and nothing is stored in the browser. Keep results with JSON
 
 Shortcuts: `1` Modules, `2` Code, `3` DI, `4` Libraries, `5` Insights, `6` Quality, `7` Problems, `⌘K` / `Ctrl K` search, `Esc` clears a cycle view, focus or selection.
 
-## Use
+## Build from source
 ```bash
 npm install
 npm run build        # → dist/index.html (one self-contained file)
@@ -52,6 +58,14 @@ Chrome/Edge use the native folder picker and can re-scan in place. Firefox/Safar
 | `npm test` | Unit and golden tests (Vitest, Node) |
 | `npm run fixtures` | Clone pinned open-source Android projects into `test/fixtures/oss/` (git-ignored) |
 | `npm run e2e` | Build first; then Playwright opens `dist/index.html` via `file://` in Chromium, Firefox and WebKit |
+
+The build also writes `dist/THIRD-PARTY-NOTICES.txt`: every npm package bundled into the HTML file (main bundle, workers and CSS imports) with its license text.
+
+### Release
+1. Set the new version: `npm version 1.2.3 --no-git-tag-version`, and optionally add notes in `.github/release-notes/v1.2.3.md`. Commit both.
+2. Tag and push: `git tag v1.2.3 && git push origin main v1.2.3`.
+
+The **Release** workflow (`.github/workflows/release.yml`) then checks the tag matches `package.json`, type-checks, runs the unit tests, builds, runs the Chromium browser tests on the built file, and publishes a GitHub release with `codebuddy.html`, its `.sha256` checksum and `THIRD-PARTY-NOTICES.txt`. It also deploys the same file to GitHub Pages (the repository's *Settings → Pages → Source* must be *GitHub Actions*).
 
 ## How it works offline
 - Everything is inlined into one HTML file by `vite-plugin-singlefile`; wasm is embedded with the `?base64` import plugin in `vite.config.ts`.
@@ -73,3 +87,9 @@ Chrome/Edge use the native folder picker and can re-scan in place. Firefox/Safar
 - `src/app/` — React UI (shadcn/ui, Tailwind): `views/` screens, `workspace/` panels, `graph/` canvas and palette, `code/`, `di/`, `insights/` and `quality/` tabs (the quality maps use `d3-hierarchy` for layout and draw on a canvas), `about/` the About dialog (copy and links in `about/developer.ts`)
 - `test/` — Vitest; `test/fixtures/synthetic/` small committed projects; `test/golden/` expected models of the pinned open-source projects
 - `e2e/` — Playwright file:// tests
+- `.github/` — the release workflow and per-version release notes
+
+## License
+CodeBuddy is licensed under the [GNU General Public License v3.0 only](LICENSE) (`GPL-3.0-only`). Copyright © 2026 Shahid Raza.
+
+The released HTML file bundles open-source libraries under their own licenses (MIT, ISC, Apache-2.0, BSD, OFL-1.1 and others), listed with their full texts in `THIRD-PARTY-NOTICES.txt`, which is attached to every release.
