@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CircleAlert, Crosshair, Download, Ellipsis, FolderOpen, Gauge, Library, Lightbulb, Network, RefreshCw, Repeat2, Search, Shapes, Syringe, X } from 'lucide-react';
+import { CircleAlert, Crosshair, Download, Ellipsis, FolderOpen, Gauge, Library, Lightbulb, Network, RefreshCw, Repeat2, Search, Shapes, Share, Syringe, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { codeGraph, codeIndex, levelCounts, packageNodeId, shortPackage, type CodeLevel, type CodeScope, type FocusSpec } from '@/core/graph/codeGraph';
 import { bindingLabel, diGraph, diIndex, diLevelCounts, diVisibility, type DiLevel, type DiScope } from '@/core/graph/diGraph';
-import { buildLogicIds, moduleGraph, variantChoices, type GraphFilter } from '@/core/graph/moduleGraph';
+import { SCOPE_LABEL, buildLogicIds, moduleGraph, variantChoices, type GraphFilter } from '@/core/graph/moduleGraph';
 import type { ProjectModel } from '@/core/model';
 import { createSnapshot, snapshotFileName } from '@/core/snapshot';
 import { allProblems, evaluateRules, insightsOf } from '@/core/analysis/insights';
@@ -26,10 +26,18 @@ import { overridesOf, withOverrides, type Thresholds } from '@/core/quality/leve
 import { classQuality, qualityProblems, rowLevels } from '@/core/quality/metrics';
 import { RAMP_STEPS } from '@/app/graph/palette';
 import { ModuleGraphCanvas } from '@/app/graph/ModuleGraphCanvas';
+import { DEFAULT_LAYOUT, type LayoutOptions } from '@/app/graph/layout';
+import { codeColor, codeDrawGraph, diDrawGraph, moduleColor, moduleColorKeys, moduleDrawGraph } from '@/app/graph/drawGraphs';
+import { diColor } from '@/app/di/diStyle';
+import { ExportDialog, type ExportSources } from '@/app/export/ExportDialog';
+import { downloadBlob } from '@/app/export/files';
+import { codeLegend, diLegend, moduleLegend } from '@/app/export/paint';
+import type { TableData } from '@/app/export/tables';
+import { buildHierarchy, colorByLabel, findNode } from '@/app/quality/qualityModel';
 import { CodeTree } from '@/app/code/CodeTree';
-import { CodeView } from '@/app/code/CodeView';
+import { CodeView, LEVEL_LABEL } from '@/app/code/CodeView';
 import { DiTree } from '@/app/di/DiTree';
-import { DiView } from '@/app/di/DiView';
+import { DiView, DI_LEVEL_LABEL } from '@/app/di/DiView';
 import type { DiNav } from '@/app/di/DiInspector';
 import { CommandPalette, type WorkspaceView } from './CommandPalette';
 import { FilterPopover } from './FilterPopover';
@@ -40,6 +48,7 @@ import { ModuleTree } from './ModuleTree';
 import { ProblemsView } from './ProblemsView';
 
 type Focus = FocusSpec;
+type GraphViewKey = 'modules' | 'code' | 'di';
 
 /** Module metrics the module graph can be coloured by. */
 type ColorBy = 'kind' | 'fanIn' | 'fanOut' | 'instability' | 'depth' | 'dependents' | 'lines';
@@ -93,6 +102,10 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
   const [colorBy, setColorBy] = useState<ColorBy>('kind');
   const [qualityState, setQualityState] = useState<QualityState>(DEFAULT_QUALITY_STATE);
   const [thresholdsOpen, setThresholdsOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  // Direction and grouping of each graph, kept here so exports are laid out like the screen.
+  const [layouts, setLayouts] = useState<Record<GraphViewKey, LayoutOptions>>({ modules: DEFAULT_LAYOUT, code: DEFAULT_LAYOUT, di: DEFAULT_LAYOUT });
+  const layoutOf = useCallback((k: GraphViewKey) => ({ layout: layouts[k], onLayout: (l: LayoutOptions) => setLayouts((all) => ({ ...all, [k]: l })) }), [layouts]);
 
   const insights = useMemo(() => insightsOf(model), [model]);
   const ruleResults = useMemo(() => evaluateRules(model, rules), [model, rules]);
@@ -180,14 +193,105 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
   );
 
   const exportSnapshot = useCallback(() => {
-    const blob = new Blob([JSON.stringify(createSnapshot(model, { filter, rules, thresholds }), null, 1)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = Object.assign(document.createElement('a'), { href: url, download: snapshotFileName(model) });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    downloadBlob(snapshotFileName(model), new Blob([JSON.stringify(createSnapshot(model, { filter, rules, thresholds }), null, 1)], { type: 'application/json' }));
   }, [model, filter, rules, thresholds]);
+
+  // What the Export dialog can save: each view as it is now. Graphs are only built when picked in the dialog.
+  const exportSources = useMemo<ExportSources>(() => {
+    const filterText = describeFilter(filter);
+    const focusText = (f: Focus, label: string) => `focus: ${label}, ${f.depth} step${f.depth === 1 ? '' : 's'}${f.direction === 'both' ? '' : ` (${f.direction})`}`;
+    const moduleMarked = filter.showCycles || moduleCycle ? cycleLinks.module : undefined;
+    const codeMarked = filter.showCycles || codeCycle ? (codeLevel === 'package' ? cycleLinks.package : codeLevel === 'class' ? cycleLinks.class : undefined) : undefined;
+    const modulesDetail = moduleCycle ? `cycle: ${cycleView!.label}` : focus ? focusText(focus, model.modules.find((m) => m.id === focus.id)?.path ?? focus.id) : 'All modules';
+    const codeScopeText = !codeFocus && codeScope ? ` · ${modulePath(codeScope.module)}${codeScope.package !== undefined ? ` › ${codeScope.package || '(default package)'}` : ''}` : '';
+    const codeDetail = `${LEVEL_LABEL[codeLevel]}${codeCycle ? ` · cycle: ${cycleView!.label}` : codeFocus ? ` · ${focusText(codeFocus, codeLabel(codeFocus.id))}` : codeScopeText}`;
+    const diScopeNow = diFocus || diLevel === 'containers' ? undefined : diScope;
+    const diDetail = `${DI_LEVEL_LABEL[diLevel]}${diFocus ? ` · ${focusText(diFocus, diLabel(diFocus.id))}` : diScopeNow ? ` · ${diIndex(model)?.container.get(diScopeNow.container)?.name ?? diScopeNow.container}` : ''}`;
+    const mapKindLabel = qualityState.map === 'treemap' ? 'Treemap' : qualityState.map === 'sunburst' ? 'Sunburst' : 'Circle packing';
+    const tableData = (): TableData => ({ model, insights, quality, levels: qualityLevels, problems, filter, choices, modulePath });
+    return {
+      project: model.name,
+      filterText,
+      graphs: [
+        {
+          key: 'modules',
+          title: 'Module graph',
+          detail: modulesDetail,
+          stem: 'modules',
+          prepare: () => {
+            if (!graph.modules.length) return { empty: 'No modules to show with the current filters.', nodes: 0, links: 0 };
+            const metric = colorBy === 'kind' ? undefined : metricSteps.legend;
+            return {
+              input: {
+                graph: moduleDrawGraph(graph),
+                colorOf: moduleColor,
+                colorKeys: moduleColorKeys(graph, colorBy === 'kind' ? undefined : metricSteps.steps),
+                marked: moduleMarked,
+                layout: layouts.modules,
+                legend: moduleLegend(graph, metric, !!moduleMarked && graph.links.some((l) => moduleMarked.has(l.id))),
+              },
+              nodes: graph.modules.length,
+              links: graph.links.length,
+            };
+          },
+        },
+        {
+          key: 'code',
+          title: 'Code graph',
+          detail: codeDetail,
+          stem: `code-${LEVEL_LABEL[codeLevel].toLowerCase()}`,
+          prepare: () => {
+            if (!model.code) return { empty: 'This saved analysis has no code analysis. Open the project folder again.', nodes: 0, links: 0 };
+            if (code.tooLarge) return { empty: `${code.tooLarge.toLocaleString()} ${LEVEL_LABEL[codeLevel].toLowerCase()} are too many to draw. Narrow the Code view to a module or package, or focus on a node, then export.`, nodes: 0, links: 0 };
+            if (!code.nodes.length) return { empty: 'Nothing to show with the current filters.', nodes: 0, links: 0 };
+            return {
+              input: { graph: codeDrawGraph(model, code, codeLevel), colorOf: codeColor, marked: codeMarked, layout: layouts.code, legend: codeLegend(code, model, !!codeMarked && code.links.some((l) => codeMarked.has(l.id))) },
+              nodes: code.nodes.length,
+              links: code.links.length,
+            };
+          },
+        },
+        {
+          key: 'di',
+          title: 'DI graph',
+          detail: diDetail,
+          stem: `di-${diLevel}`,
+          prepare: () => {
+            if (!model.di) return { empty: 'This saved analysis has no dependency-injection analysis. Open the project folder again.', nodes: 0, links: 0 };
+            const v = view === 'di' ? di : diGraph(model, filter, diLevel, diScopeNow, diFocus ?? undefined);
+            if (v.tooLarge) return { empty: `${v.tooLarge.toLocaleString()} ${diLevel} are too many to draw. Narrow the DI view to one container, or focus on a binding, then export.`, nodes: 0, links: 0 };
+            if (!v.nodes.length) return { empty: 'No dependency injection matches the current filters.', nodes: 0, links: 0 };
+            return { input: { graph: diDrawGraph(v, diLevel), colorOf: diColor, layout: layouts.di, legend: diLegend(v, diLevel) }, nodes: v.nodes.length, links: v.links.length };
+          },
+        },
+      ],
+      map: {
+        detail: `${mapKindLabel} · colour: ${colorByLabel(qualityState.colorBy)}${qualityState.root !== 'root' ? ' · zoomed in' : ''}`,
+        stem: `quality-${qualityState.map}`,
+        empty: quality.rows.length ? undefined : 'No class metrics with the current filters (or in this saved analysis).',
+        prepare: () => {
+          const tree = buildHierarchy(model, quality, qualityLevels, qualityState.colorBy, modulePath);
+          return { root: findNode(tree, qualityState.root) ?? tree, kind: qualityState.map, colorBy: qualityState.colorBy };
+        },
+      },
+      tableData,
+      reportData: () => {
+        const whole = moduleGraph(model, filter);
+        const marked = filter.showCycles ? cycleLinks.module : undefined;
+        return {
+          ...tableData(),
+          filterText,
+          appVersion: __APP_VERSION__,
+          exportedAt: new Date(),
+          editedThresholds: Object.keys(thresholds).length > 0,
+          moduleGraph: whole.modules.length
+            ? { graph: moduleDrawGraph(whole), colorOf: moduleColor, marked, layout: layouts.modules, legend: moduleLegend(whole, undefined, !!marked && whole.links.some((l) => marked.has(l.id))) }
+            : undefined,
+        };
+      },
+      saveJson: exportSnapshot,
+    };
+  }, [model, filter, insights, quality, qualityLevels, problems, choices, modulePath, graph, code, di, view, codeLevel, codeScope, codeFocus, codeCycle, diLevel, diScope, diFocus, focus, moduleCycle, cycleView, cycleLinks, colorBy, metricSteps, layouts, qualityState, thresholds, codeLabel, diLabel, exportSnapshot]);
 
   const selectQuality = useCallback((unit: number) => {
     setSelection({ type: 'quality', id: String(unit) });
@@ -417,6 +521,9 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuItem onSelect={() => setExportOpen(true)} data-testid="open-export">
+              <Share /> Export…
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={exportSnapshot} data-testid="export-snapshot">
               <Download /> Save analysis as JSON
             </DropdownMenuItem>
@@ -485,6 +592,7 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
                     }}
                     marked={filter.showCycles || moduleCycle ? cycleLinks.module : undefined}
                     steps={colorBy === 'kind' ? undefined : metricSteps.steps}
+                    {...layoutOf('modules')}
                   />
                 ) : (
                   <div className="flex size-full items-center justify-center p-8 text-center text-sm text-muted-foreground">No modules to show with the current filters.</div>
@@ -518,6 +626,7 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
                   setCodeFocus({ id, depth: 1, direction: 'both' });
                 }}
                 marked={filter.showCycles || codeCycle ? (codeLevel === 'package' ? cycleLinks.package : codeLevel === 'class' ? cycleLinks.class : undefined) : undefined}
+                {...layoutOf('code')}
               >
                 {codeCycle ? (
                   <CycleBar label={cycleView!.label} onClose={() => setCycleView(null)} />
@@ -538,6 +647,7 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
                 selection={selection}
                 onSelect={setSelection}
                 onFocus={diNav.onFocus}
+                {...layoutOf('di')}
               >
                 {diFocus && <FocusBar focus={diFocus} onChange={setDiFocus} label={diLabel(diFocus.id)} />}
               </DiView>
@@ -672,8 +782,15 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
         onDi={openDiNode}
         onView={setView}
         onExport={exportSnapshot}
+        onExportDialog={() => setExportOpen(true)}
         onAbout={onAbout}
         onThresholds={() => setThresholdsOpen(true)}
+      />
+      <ExportDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        sources={exportSources}
+        initial={view === 'modules' || view === 'code' || view === 'di' ? view : view === 'quality' ? 'map' : view === 'problems' || view === 'insights' || view === 'libraries' ? 'tables' : 'report'}
       />
       <ThresholdsDialog open={thresholdsOpen} onOpenChange={setThresholdsOpen} thresholds={limits} onChange={(t) => onThresholdsChange(overridesOf(t))} />
     </div>
@@ -743,6 +860,14 @@ function ColorBySelect({ value, onChange }: { value: ColorBy; onChange: (v: Colo
       </Select>
     </div>
   );
+}
+
+/** The filter in words, for exports. */
+function describeFilter(f: GraphFilter): string {
+  const parts = [f.scopes.map((s) => SCOPE_LABEL[s]).join(', ') || 'No source sets', f.flavor ? `flavor ${f.flavor}` : 'all flavors', f.buildType ? `build type ${f.buildType}` : 'all build types'];
+  if (f.showBuildLogic) parts.push('build logic included');
+  if (!f.showInferred) parts.push('conditional dependencies hidden');
+  return parts.join(' · ');
 }
 
 /** Splits a module metric into RAMP_STEPS equal steps between its lowest and highest value. */

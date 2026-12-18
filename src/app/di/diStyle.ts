@@ -1,6 +1,6 @@
 import type { BindingKind, ContainerKind } from '@/core/di/model';
 import type { BindingCategory } from '@/core/graph/diGraph';
-import { cssColor, slotColor } from '@/app/graph/palette';
+import { slotColor, themeToken } from '@/app/graph/palette';
 
 /** Binding categories in palette order; colour follows the category, never its position on screen. */
 export const CATEGORY_ORDER: BindingCategory[] = ['constructor', 'module', 'android', 'assisted', 'site'];
@@ -51,7 +51,7 @@ export const BINDING_KIND_LABEL: Record<BindingKind, string> = {
 
 /** Colour for a DI colour key: a binding category, a container kind, or `missing` (the destructive token). */
 export function diColor(key: string, theme: 'light' | 'dark'): string {
-  if (key === 'missing') return cssColor(getComputedStyle(document.documentElement).getPropertyValue('--destructive').trim() || '#d33');
+  if (key === 'missing') return themeToken('--destructive', theme);
   const c = CATEGORY_ORDER.indexOf(key as BindingCategory);
   if (c >= 0) return slotColor(c, theme);
   if (key === 'component' || key === 'subcomponent') return slotColor(0, theme);

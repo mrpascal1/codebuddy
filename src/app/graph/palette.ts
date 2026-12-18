@@ -52,6 +52,25 @@ export function cssColor(value: string): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
+/**
+ * Light-theme tokens as sRGB hex, for exports, which are always light whatever the app shows. They must match
+ * `:root` in styles.css (a unit test converts those oklch values and compares).
+ */
+export const LIGHT_TOKENS = {
+  '--background': '#ffffff',
+  '--foreground': '#0a0a0a',
+  '--card': '#ffffff',
+  '--muted-foreground': '#737373',
+  '--border': '#e5e5e5',
+  '--destructive': '#e7000b',
+} as const;
+export type TokenName = keyof typeof LIGHT_TOKENS;
+
+/** A theme token for the given theme: the fixed light values for 'light', else the document's current value. */
+export function themeToken(name: TokenName, theme: 'light' | 'dark'): string {
+  return theme === 'light' ? LIGHT_TOKENS[name] : token(name);
+}
+
 /** Reads a theme token such as `--foreground` from the document. */
 export function token(name: string): string {
   return cssColor(getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888');

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Boxes, CircleAlert, CircleUserRound, Download, Gauge, Library, Lightbulb, Network, Shapes, SlidersHorizontal, Syringe } from 'lucide-react';
+import { Boxes, CircleAlert, CircleUserRound, Download, Gauge, Library, Lightbulb, Network, Shapes, Share, SlidersHorizontal, Syringe } from 'lucide-react';
 import { bindingLabel, bindingNodeId, containerNodeId } from '@/core/graph/diGraph';
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command';
 import type { ProjectModel } from '@/core/model';
@@ -22,11 +22,13 @@ interface Props {
   onDi: (id: string) => void;
   onView: (v: WorkspaceView) => void;
   onExport: () => void;
+  /** Opens the Export dialog. */
+  onExportDialog: () => void;
   onAbout: () => void;
   onThresholds: () => void;
 }
 
-export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary, onClass, onDi, onView, onExport, onAbout, onThresholds }: Props) {
+export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary, onClass, onDi, onView, onExport, onExportDialog, onAbout, onThresholds }: Props) {
   const [query, setQuery] = useState('');
   const run = (f: () => void) => () => {
     onOpenChange(false);
@@ -80,6 +82,9 @@ export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary,
             </CommandItem>
             <CommandItem value="edit quality thresholds levels" onSelect={run(onThresholds)}>
               <SlidersHorizontal /> Edit quality thresholds
+            </CommandItem>
+            <CommandItem value="export images svg png mermaid dot csv tables zip html report" onSelect={run(onExportDialog)} data-testid="palette-export">
+              <Share /> Export… (images, Mermaid, DOT, CSV, report)
             </CommandItem>
             <CommandItem onSelect={run(onExport)}>
               <Download /> Save analysis as JSON

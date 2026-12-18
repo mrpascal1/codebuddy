@@ -6,9 +6,11 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 import type { ContainerKind } from '@/core/di/model';
-import { DI_NODE_CAP, diGroupOfNode, diIndex, type BindingCategory, type DiGraphView, type DiLevel, type DiScope } from '@/core/graph/diGraph';
+import { DI_NODE_CAP, diIndex, type BindingCategory, type DiGraphView, type DiLevel, type DiScope } from '@/core/graph/diGraph';
 import type { ProjectModel } from '@/core/model';
 import { GraphCanvas, type DrawGraph } from '@/app/graph/GraphCanvas';
+import { diDrawGraph } from '@/app/graph/drawGraphs';
+import type { LayoutOptions } from '@/app/graph/layout';
 import { highlightColors } from '@/app/graph/palette';
 import { useTheme } from '@/app/theme/ThemeProvider';
 import type { Selection } from '@/app/workspace/Inspector';
@@ -30,34 +32,14 @@ interface Props {
   onSelect: (s: Selection) => void;
   onFocus: (id: string) => void;
   children?: React.ReactNode;
+  layout: LayoutOptions;
+  onLayout: (l: LayoutOptions) => void;
 }
 
 /** The DI tab: components and modules, or the bindings inside them and what each needs. */
-export function DiView({ model, view, level, counts, onLevel, scope, onScope, selection, onSelect, onFocus, children }: Props) {
+export function DiView({ model, view, level, counts, onLevel, scope, onScope, selection, onSelect, onFocus, children, layout, onLayout }: Props) {
   const idx = diIndex(model);
-  const graph = useMemo<DrawGraph>(
-    () => ({
-      groups: view.groups.map((g) => ({ id: g.id, label: g.label, parent: g.parent, colorKey: g.kind === 'missing' ? 'missing' : g.kind === 'builtin' || g.kind === 'framework' || g.kind === 'unscoped' ? undefined : g.kind })),
-      nodes: view.nodes.map((n) => ({
-        id: n.id,
-        label: n.label,
-        colorKey: n.category,
-        parent: diGroupOfNode(level, n, view),
-        abstract: n.category === 'site' || n.category === 'missing',
-        muted: n.category === 'builtin' || n.category === 'unscoped',
-      })),
-      edges: view.links.map((l) => ({
-        id: l.id,
-        source: l.from,
-        target: l.to,
-        weight: l.needs.length >= 20 ? 2 : l.needs.length >= 5 ? 1.5 : 1,
-        inherits: l.kinds.includes('installed-in') || l.kinds.includes('child-of'),
-        inferred: l.inferred,
-        dash: l.to.startsWith('m:') || l.to.startsWith('n:') ? 'dashed' : l.kinds.includes('needs') ? 'solid' : 'dotted',
-      })),
-    }),
-    [view, level],
-  );
+  const graph = useMemo<DrawGraph>(() => diDrawGraph(view, level), [view, level]);
 
   const scopeLabel = scope ? (idx?.container.get(scope.container)?.name ?? scope.container) : '';
 
@@ -96,6 +78,8 @@ export function DiView({ model, view, level, counts, onLevel, scope, onScope, se
         ariaLabel={`Dependency-injection graph with ${view.nodes.length} ${LEVEL_NOUN[level]} and ${view.links.length} links`}
         noun={LEVEL_NOUN[level]}
         groupLabel={{ on: level === 'bindings' ? 'Group by component and module' : 'Group by framework', off: 'Ungroup' }}
+        layout={layout}
+        onLayout={onLayout}
       />
     );
   }

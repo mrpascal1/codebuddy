@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { hierarchy, pack, partition, treemap, treemapSquarify, type HierarchyNode, type HierarchyRectangularNode, type HierarchyCircularNode } from 'd3-hierarchy';
+import type { HierarchyNode } from 'd3-hierarchy';
 import { useTheme } from '@/app/theme/ThemeProvider';
 import { levelColor, levelInk, mix, token } from '@/app/graph/palette';
 import { LEVEL_LABEL, METRIC_INFO, METRIC_ORDER, type Thresholds } from '@/core/quality/levels';
 import type { QualityReport, RowLevels } from '@/core/quality/metrics';
 import { colorByLabel, pathTo, type MapKind, type MapNode, type QualityColorBy } from './qualityModel';
+import { HEADER, layoutMap, type CircleNode, type Laid, type RectNode } from './mapLayout';
 
 interface Props {
   kind: MapKind;
@@ -18,15 +19,6 @@ interface Props {
   onSelect: (unit: number) => void;
   onZoom: (id: string) => void;
 }
-
-type RectNode = HierarchyRectangularNode<MapNode>;
-type CircleNode = HierarchyCircularNode<MapNode>;
-type Laid =
-  | { kind: 'treemap'; nodes: RectNode[] }
-  | { kind: 'sunburst'; nodes: RectNode[]; ring: number; cx: number; cy: number }
-  | { kind: 'circles'; nodes: CircleNode[] };
-
-const HEADER = 16;
 
 /**
  * Treemap, sunburst or circle packing of module → package → class, drawn on a canvas so tens of thousands of
@@ -52,29 +44,7 @@ export function QualityMap({ kind, root, colorBy, report, levels, thresholds, se
 
   useEffect(() => setFocusIdx(-1), [root, kind]);
 
-  const laid = useMemo<Laid | undefined>(() => {
-    const { w, h } = size;
-    if (w < 10 || h < 10) return undefined;
-    const hr = hierarchy<MapNode>(root, (n) => n.children)
-      .sum((n) => Math.max(0, n.own))
-      .sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
-    if (kind === 'treemap') {
-      const t = treemap<MapNode>()
-        .tile(treemapSquarify)
-        .size([w, h])
-        .paddingInner(2)
-        .paddingOuter((d) => (d.depth === 0 ? 0 : 2))
-        .paddingTop((d) => (d.depth === 0 ? 0 : HEADER));
-      return { kind: 'treemap', nodes: t(hr).descendants() };
-    }
-    if (kind === 'sunburst') {
-      const r = Math.max(10, Math.min(w, h) / 2 - 4);
-      const p = partition<MapNode>().size([2 * Math.PI, hr.height + 1])(hr);
-      return { kind: 'sunburst', nodes: p.descendants(), ring: r / (hr.height + 1), cx: w / 2, cy: h / 2 };
-    }
-    const c = pack<MapNode>().size([w, h]).padding(3)(hr);
-    return { kind: 'circles', nodes: c.descendants() };
-  }, [root, kind, size]);
+  const laid = useMemo<Laid | undefined>(() => (size.w < 10 || size.h < 10 ? undefined : layoutMap(root, kind, size.w, size.h)), [root, kind, size]);
 
   /** Children of the zoom root, in drawing order: what the arrow keys move through. */
   const keyNodes = useMemo(() => (laid ? (laid.nodes as HierarchyNode<MapNode>[]).filter((n) => n.depth === 1) : []), [laid]);
@@ -115,7 +85,8 @@ export function QualityMap({ kind, root, colorBy, report, levels, thresholds, se
         ctx.fillStyle = fill(n);
         roundRect(ctx, n.x0, n.y0, w, h, n.children ? 3 : 2);
         ctx.fill();
-        if (n.children && w > 30) {
+        // A container shorter than its name strip gets no name (it would spill onto the next box).
+        if (n.children && w > 30 && h > HEADER + 2) {
           ctx.fillStyle = n.data.kind === 'class' ? levelInk(n.data.level, theme) : fg;
           ctx.fillText(fit(ctx, n.data.name, w - 8), n.x0 + 4, n.y0 + HEADER / 2 + 1);
         } else if (!n.children && w > 34 && h > 14) {

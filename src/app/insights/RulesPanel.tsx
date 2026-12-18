@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Braces, ChevronRight, CircleCheck, Download, FilePlus2, Pencil, Plus, Ruler, Upload } from 'lucide-react';
+import { downloadBlob, exportName } from '@/app/export/files';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -49,14 +50,7 @@ export function RulesPanel({ model, rules, results, onChange, onSelectModule, on
   };
 
   const exportRules = () => {
-    const blob = new Blob([JSON.stringify(rulesFile(rules), null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const safe = model.name.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'project';
-    const a = Object.assign(document.createElement('a'), { href: url, download: `${safe}-codebuddy-rules.json` });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    downloadBlob(exportName(model.name, 'codebuddy-rules', 'json'), new Blob([JSON.stringify(rulesFile(rules), null, 2)], { type: 'application/json' }));
   };
 
   const importRules = async (file: File) => {

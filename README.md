@@ -2,7 +2,7 @@
 
 Offline Android dependency-graph analyzer. One HTML file: open it straight from disk (no server, no network) in Chrome, Edge, Firefox or Safari, pick an Android project folder, and explore Gradle module, class, package, library and DI (Dagger/Hilt, Koin) graphs and class quality metrics.
 
-Nothing is uploaded and nothing is stored in the browser. Keep results with JSON export/import.
+Nothing is uploaded and nothing is stored in the browser. Keep results with JSON export/import; export graphs, tables and a report from *Export…*.
 
 ## Download
 **[Download codebuddy.html](https://github.com/mrpascal1/codebuddy/releases/latest/download/codebuddy.html)** (latest release), then double-click it or drag it into a browser window. No install, no build and no internet connection needed.
@@ -38,6 +38,12 @@ Nothing is uploaded and nothing is stored in the browser. Keep results with JSON
 - **DI health checks** (in Problems): missing bindings, the same type bound twice where one component sees both, scope mismatches (a `@Singleton` binding in an `ActivityComponent` module; a binding needing something only a narrower component provides) and dependency cycles not broken by `Provider<T>` / `Lazy<T>` are errors for Dagger / Hilt (warnings when the build runs no Dagger or Hilt compiler); Koin missing definitions and cycles are warnings, since Koin finds out at run time and untyped definitions can hide a provider. Providers nothing asks for are notes. Each finding links to the binding in the DI graph.
 - **Problems** lists everything above by severity and kind (build files, code vs. build, cycles, dependency injection, rules, class quality), each with the file and line and jumps into the graphs. Cycles, metrics and checks are worked out when an analysis is opened, so older saved analyses get them too.
 - **About:** the header's person icon (or *Built by …* on the home screen, or ⌘K → *About the developer*) shows who made CodeBuddy and how it is built. The photo is embedded, so it works offline too; links open only when clicked.
+- **Export** (project ⋯ menu → *Export…*, or ⌘K → *Export…*): one dialog for everything that leaves CodeBuddy, all following the current scope / flavour filter.
+  - *Module, Code and DI graphs*: the whole current graph (same level, filters, focus and colours, not just what is on screen) as **SVG** or **PNG** (1×, 2× or 3×), always in light colours with a title, the filter and a legend; or as **Mermaid** or **DOT** text (download or copy) with groups as nested subgraphs and edge styles kept. Mermaid output warns past 500 links or 50,000 characters, which some renderers refuse. Very large PNGs are scaled down to fit the browser's canvas limit, and the dialog says so.
+  - *Quality map*: the current map (treemap, sunburst or circles), zoom and colour, as SVG or PNG with a legend.
+  - *Tables* (CSV, comma-separated, UTF-8 with BOM, formula-safe): module and package metrics, classes with every quality metric and level, problems, cycles, libraries and DI bindings. Pick one for a `.csv`, several for one `.zip`.
+  - *HTML report*: one static page (no scripts, no network, printable) with an overview, the module graph, problems, cycles, metrics, class quality, libraries and DI. Long tables show the 500 worst rows and point to the CSV for the rest.
+  - Files are named `<project>-<view>-<level>.<ext>`, e.g. `nowinandroid-code-packages.svg`.
 - **Save / open:** *Save analysis as JSON* stores the model, the code graph and class metrics, the DI graph, filters, architecture rules and edited quality thresholds; *Open saved analysis* (or drop the `.json` on the home screen) reopens it without the project folder.
 
 Shortcuts: `1` Modules, `2` Code, `3` DI, `4` Libraries, `5` Insights, `6` Quality, `7` Problems, `⌘K` / `Ctrl K` search, `Esc` clears a cycle view, focus or selection.
@@ -82,9 +88,10 @@ The **Release** workflow (`.github/workflows/release.yml`) then checks the tag m
   - `graph/` — what each view shows (module, code and DI graphs; filters, variants, focus)
   - `analysis/` — cycles (iterative Tarjan), metrics, DI health checks, the architecture-rules engine and the rules file format
   - `quality/` — class metrics gathered during the code walk (`collect.ts`), levels and thresholds (`levels.ts`), coupling and inheritance between visible classes (`metrics.ts`)
+  - `export/` — writers with no DOM: SVG (`svg.ts`, from a laid-out `scene.ts`), Mermaid and DOT (`graphText.ts`), CSV (`csv.ts`) and a store-only ZIP (`zip.ts`)
   - `snapshot.ts` — the saved-analysis JSON format
 - `src/workers/` — analysis worker and its protocol
-- `src/app/` — React UI (shadcn/ui, Tailwind): `views/` screens, `workspace/` panels, `graph/` canvas and palette, `code/`, `di/`, `insights/` and `quality/` tabs (the quality maps use `d3-hierarchy` for layout and draw on a canvas), `about/` the About dialog (copy and links in `about/developer.ts`)
+- `src/app/` — React UI (shadcn/ui, Tailwind): `views/` screens, `workspace/` panels, `graph/` canvas and palette, `code/`, `di/`, `insights/` and `quality/` tabs (the quality maps use `d3-hierarchy` for layout and draw on a canvas), `about/` the About dialog (copy and links in `about/developer.ts`), `export/` the Export dialog, PNG drawing, CSV tables and the HTML report (`graph/layout.ts` and `graph/drawGraphs.ts` are shared by the views and the exports, so both draw the same graph)
 - `test/` — Vitest; `test/fixtures/synthetic/` small committed projects; `test/golden/` expected models of the pinned open-source projects
 - `e2e/` — Playwright file:// tests
 - `.github/` — the release workflow and per-version release notes

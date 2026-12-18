@@ -5,9 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
-import { CODE_NODE_CAP, codeIndex, groupOfNode, shortPackage, type CodeGraphView, type CodeLevel, type CodeScope } from '@/core/graph/codeGraph';
+import { CODE_NODE_CAP, codeIndex, shortPackage, type CodeGraphView, type CodeLevel, type CodeScope } from '@/core/graph/codeGraph';
 import type { ModuleKind, ProjectModel } from '@/core/model';
 import { GraphCanvas, type DrawGraph } from '@/app/graph/GraphCanvas';
+import { codeColor, codeDrawGraph } from '@/app/graph/drawGraphs';
+import type { LayoutOptions } from '@/app/graph/layout';
 import { KIND_LABEL, KIND_ORDER, highlightColors, kindColor } from '@/app/graph/palette';
 import { useTheme } from '@/app/theme/ThemeProvider';
 import type { Selection } from '@/app/workspace/Inspector';
@@ -31,36 +33,14 @@ interface Props {
   children?: React.ReactNode;
   /** Link ids that form a cycle. */
   marked?: ReadonlySet<string>;
+  layout: LayoutOptions;
+  onLayout: (l: LayoutOptions) => void;
 }
 
-const codeColor = (key: string, theme: 'light' | 'dark') => kindColor(key as ModuleKind, theme);
-
 /** The Code tab: packages, files or classes, linked by the references between them. */
-export function CodeView({ model, view, level, counts, onLevel, scope, onScope, selection, onSelect, onFocus, children, marked }: Props) {
+export function CodeView({ model, view, level, counts, onLevel, scope, onScope, selection, onSelect, onFocus, children, marked, layout, onLayout }: Props) {
   const idx = codeIndex(model);
-  const graph = useMemo<DrawGraph>(() => {
-    if (!idx) return { nodes: [], edges: [], groups: [] };
-    return {
-      groups: view.groups.map((g) => ({ id: g.id, label: g.label, parent: g.parent, colorKey: g.moduleKind })),
-      nodes: view.nodes.map((n) => ({
-        id: n.id,
-        label: n.label,
-        colorKey: n.type === 'external' ? 'external' : (idx.moduleKind.get(n.module) ?? 'unknown'),
-        parent: groupOfNode(level, n),
-        abstract: n.kind === 'interface' || n.kind === 'annotation',
-        muted: n.type === 'external',
-      })),
-      edges: view.links.map((l) => ({
-        id: l.id,
-        source: l.from,
-        target: l.to,
-        weight: l.count >= 50 ? 2 : l.count >= 10 ? 1.5 : 1,
-        inherits: l.kinds.includes('extends') || l.kinds.includes('implements'),
-        inferred: l.inferred,
-        dash: l.to.startsWith('x:') ? 'dashed' : 'solid',
-      })),
-    };
-  }, [view, level, idx]);
+  const graph = useMemo<DrawGraph>(() => codeDrawGraph(model, view, level), [model, view, level]);
 
   const scopeLabel = scope ? `${idx?.modulePath.get(scope.module) ?? scope.module}${scope.package !== undefined && idx ? ` › ${shortPackage(idx, scope.package)}` : ''}` : '';
 
@@ -96,6 +76,8 @@ export function CodeView({ model, view, level, counts, onLevel, scope, onScope, 
         noun={LEVEL_NOUN[level]}
         groupLabel={{ on: 'Group by module and package', off: 'Ungroup' }}
         marked={marked}
+        layout={layout}
+        onLayout={onLayout}
       />
     );
   }

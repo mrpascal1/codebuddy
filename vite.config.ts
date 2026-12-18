@@ -125,8 +125,12 @@ function thirdPartyNotices(): Plugin {
   };
 }
 
+const appVersion = String((JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version);
+
 export default defineConfig({
   base: './',
+  // Shown in exported reports.
+  define: { __APP_VERSION__: JSON.stringify(appVersion) },
   plugins: [
     base64Import(),
     react(),

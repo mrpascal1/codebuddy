@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import cytoscape, { type Core, type ElementDefinition, type StylesheetJson } from 'cytoscape';
-import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
 import { ArrowDown, ArrowRight, Group, Loader2, Maximize, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTheme, type Theme } from '@/app/theme/ThemeProvider';
-import { elkLayout } from './elkLayout';
+import { DEFAULT_LAYOUT, NODE_H, layoutGraph, type LayoutOptions } from './layout';
 import { highlightColors, mix, token } from './palette';
 
 /** What a graph view hands the canvas: plain nodes, edges and boxes, with colours given as keys. */
@@ -31,6 +30,8 @@ export interface DrawEdge {
   inferred?: boolean;
   /** Inheritance: hollow arrowhead. */
   inherits?: boolean;
+  /** What kind of link it is, in words, for the text exports (e.g. `api`, `inherits`). */
+  kindLabel?: string;
 }
 
 export interface DrawGroup {
@@ -67,28 +68,23 @@ interface Props {
   marked?: ReadonlySet<string>;
   /** Node id → colour key, replacing the nodes' own keys (recolours without a new layout). */
   colorKeys?: ReadonlyMap<string, string>;
+  /** Direction and grouping, kept by the workspace so exports match. */
+  layout?: LayoutOptions;
+  onLayout?: (l: LayoutOptions) => void;
 }
 
-const NODE_H = 30;
-const FONT = '500 12px "Geist Variable", ui-sans-serif, system-ui, sans-serif';
 /** Above this many elements the WebGL renderer is used. */
 const WEBGL_THRESHOLD = 1500;
 
-let measureCtx: CanvasRenderingContext2D | null = null;
-function textWidth(text: string, font = FONT): number {
-  measureCtx ??= document.createElement('canvas').getContext('2d');
-  if (!measureCtx) return text.length * 7;
-  measureCtx.font = font;
-  return measureCtx.measureText(text).width;
-}
-
 /** Cytoscape canvas with ELK layout (in a worker), zoom/fit/direction/grouping controls and selection highlighting. */
-export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectEdge, onClear, onFocus, testId, ariaLabel, noun, groupLabel, marked, colorKeys }: Props) {
+export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectEdge, onClear, onFocus, testId, ariaLabel, noun, groupLabel, marked, colorKeys, layout, onLayout }: Props) {
   const { theme } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<Core | null>(null);
-  const [direction, setDirection] = useState<'DOWN' | 'RIGHT'>('DOWN');
-  const [grouped, setGrouped] = useState(true);
+  // Uncontrolled when the workspace doesn't keep the layout options.
+  const [ownLayout, setOwnLayout] = useState<LayoutOptions>(DEFAULT_LAYOUT);
+  const { direction, grouped } = layout ?? ownLayout;
+  const setLayout = (l: LayoutOptions) => (onLayout ? onLayout(l) : setOwnLayout(l));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const handlers = useRef({ onSelectNode, onSelectEdge, onClear, onFocus });
@@ -221,93 +217,19 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
     if (!cy) return;
     let stale = false;
     const groups = grouped ? graph.groups : [];
-    const groupIds = new Set(groups.map((g) => g.id));
-    const parentOf = (id: string | undefined) => (id && groupIds.has(id) ? id : undefined);
-    const sizes = new Map(graph.nodes.map((n) => [n.id, Math.max(56, Math.ceil(textWidth(n.label)) + 28)]));
-
-    // ELK wants a tree: groups nest in groups, nodes sit in their group. Each box is laid out on its own
-    // (SEPARATE_CHILDREN), then boxes are arranged by the links between them; laying out the whole hierarchy at once
-    // spreads large graphs very wide.
-    const options = (extra: Record<string, string> = {}): Record<string, string> => ({
-      'elk.algorithm': 'layered',
-      'elk.direction': direction,
-      // Edges are drawn by Cytoscape, so ELK needn't reserve room for orthogonal routes between layers.
-      'elk.edgeRouting': 'POLYLINE',
-      'elk.layered.spacing.nodeNodeBetweenLayers': '56',
-      'elk.spacing.nodeNode': '18',
-      // room for group labels, which sit above each group's box
-      'elk.spacing.edgeNode': '16',
-      'elk.spacing.componentComponent': '36',
-      'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
-      'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
-      'elk.layered.cycleBreaking.strategy': 'DEPTH_FIRST',
-      ...extra,
-    });
-    // A box holding other boxes leaves room at the top for its inner boxes' labels, which sit above them.
-    const hasInner = new Set(groups.flatMap((g) => (g.parent ? [g.parent] : [])));
-    const elkGroups = new Map<string, ElkNode>(
-      groups.map((g) => [
-        g.id,
-        { id: g.id, layoutOptions: options({ 'elk.padding': `[top=${hasInner.has(g.id) ? 30 : 16},left=14,bottom=14,right=14]` }), children: [], edges: [] },
-      ]),
-    );
-    const root: ElkNode = { id: 'root', layoutOptions: options({ 'elk.hierarchyHandling': 'SEPARATE_CHILDREN' }), children: [], edges: [] };
-    const groupParent = new Map(groups.map((g) => [g.id, parentOf(g.parent)]));
-    for (const g of groups) {
-      const parent = groupParent.get(g.id);
-      (parent ? elkGroups.get(parent)! : root).children!.push(elkGroups.get(g.id)!);
-    }
-    const nodeParent = new Map<string, string | undefined>();
-    for (const n of graph.nodes) {
-      const parent = parentOf(n.parent);
-      nodeParent.set(n.id, parent);
-      (parent ? elkGroups.get(parent)! : root).children!.push({ id: n.id, width: sizes.get(n.id)!, height: NODE_H });
-    }
-    // Each edge goes to the innermost box holding both ends, between the two children of that box that contain them.
-    const chain = (id: string): string[] => {
-      const out = [id];
-      for (let p = elkGroups.has(id) ? groupParent.get(id) : nodeParent.get(id); p; p = groupParent.get(p)) out.push(p);
-      out.push('root');
-      return out;
-    };
-    const seen = new Set<string>();
-    for (const e of graph.edges) {
-      const a = chain(e.source);
-      const b = new Set(chain(e.target));
-      const lca = a.find((x, i) => i > 0 && b.has(x)) ?? 'root';
-      const childA = a[a.indexOf(lca) - 1];
-      const bl = chain(e.target);
-      const childB = bl[bl.indexOf(lca) - 1];
-      if (!childA || !childB || childA === childB) continue;
-      const key = `${childA}>${childB}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const container = lca === 'root' ? root : elkGroups.get(lca)!;
-      container.edges!.push({ id: `elk:${key}`, sources: [childA], targets: [childB] } satisfies ElkExtendedEdge);
-    }
-
     setBusy(true);
     setError(null);
-    elkLayout(root)
-      .then((out) => {
+    layoutGraph(graph, { direction, grouped })
+      .then((laid) => {
         if (stale || !cyRef.current) return;
-        const pos = new Map<string, { x: number; y: number }>();
-        const walk = (n: ElkNode, ox: number, oy: number) => {
-          for (const c of n.children ?? []) {
-            const x = ox + (c.x ?? 0);
-            const y = oy + (c.y ?? 0);
-            if (!c.children?.length) pos.set(c.id, { x: x + (c.width ?? 0) / 2, y: y + (c.height ?? 0) / 2 });
-            walk(c, x, y);
-          }
-        };
-        walk(out, 0, 0);
+        const parentOf = (id: string | undefined) => (id && laid.groups.has(id) ? id : undefined);
+        const pos = new Map([...laid.nodes].map(([id, b]) => [id, { x: b.x + b.w / 2, y: b.y + b.h / 2 }]));
+        const sizes = new Map([...laid.nodes].map(([id, b]) => [id, b.w]));
         const card = token('--card');
         const els: ElementDefinition[] = [];
         // Groups with nothing in them (all members filtered away) are left out; Cytoscape would draw them as nodes.
-        const used = new Set<string>();
-        for (const n of graph.nodes) for (let p = parentOf(n.parent); p && !used.has(p); p = parentOf(groups.find((g) => g.id === p)?.parent)) used.add(p);
         for (const g of groups) {
-          if (!used.has(g.id)) continue;
+          if (!laid.groups.has(g.id)) continue;
           els.push({ group: 'nodes', data: { id: g.id, label: g.label, parent: parentOf(g.parent), groupKey: g.colorKey, stroke: g.colorKey ? colorRef.current(g.colorKey, theme) : undefined } });
         }
         for (const n of graph.nodes) {
@@ -438,10 +360,10 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
           <Maximize />
         </CanvasButton>
         <div className="mx-1 my-0.5 h-px bg-border" />
-        <CanvasButton label={direction === 'DOWN' ? 'Lay out left to right' : 'Lay out top to bottom'} onClick={() => setDirection((d) => (d === 'DOWN' ? 'RIGHT' : 'DOWN'))}>
+        <CanvasButton label={direction === 'DOWN' ? 'Lay out left to right' : 'Lay out top to bottom'} onClick={() => setLayout({ direction: direction === 'DOWN' ? 'RIGHT' : 'DOWN', grouped })}>
           {direction === 'DOWN' ? <ArrowRight /> : <ArrowDown />}
         </CanvasButton>
-        <CanvasButton label={grouped ? groupLabel.off : groupLabel.on} pressed={grouped} onClick={() => setGrouped((g) => !g)}>
+        <CanvasButton label={grouped ? groupLabel.off : groupLabel.on} pressed={grouped} onClick={() => setLayout({ direction, grouped: !grouped })}>
           <Group />
         </CanvasButton>
       </div>
