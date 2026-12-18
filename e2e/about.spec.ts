@@ -51,6 +51,11 @@ test('About the developer: header button, Home credit, workspace and palette', a
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('about-dialog')).toBeHidden();
 
+  await page.getByTestId('about-credit-top').click();
+  await expect(page.getByTestId('about-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('about-dialog')).toBeHidden();
+
   await openFolder(page, fixture('insights'));
   await page.getByRole('button', { name: 'About the developer' }).click();
   await expect(page.getByTestId('about-dialog')).toBeVisible();
@@ -72,5 +77,12 @@ test('About the developer: keyboard only', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('about-dialog')).toBeHidden();
   await expect(page.getByTestId('about-credit')).toBeFocused();
+
+  await page.getByTestId('about-credit-top').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('about-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('about-dialog')).toBeHidden();
+  await expect(page.getByTestId('about-credit-top')).toBeFocused();
   expect(errors).toEqual([]);
 });

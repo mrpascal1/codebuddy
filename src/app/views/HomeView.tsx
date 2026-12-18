@@ -78,6 +78,9 @@ export function HomeView({ options, onOptionsChange, onOpen, onSnapshot, onAbout
   return (
     <main className="flex flex-1 overflow-auto p-6">
       <div className="m-auto w-full max-w-2xl">
+        <div className="mb-6 flex justify-center">
+          <BuiltByChip onClick={onAbout} testId="about-credit-top" />
+        </div>
         <div className="mb-8 flex flex-col items-center text-center">
           <Logo className="mb-4 size-12" />
           <h1 className="text-3xl font-semibold tracking-tight">Map your Android project</h1>
@@ -178,19 +181,26 @@ export function HomeView({ options, onOptionsChange, onOpen, onSnapshot, onAbout
         </p>
 
         <div className="mt-6 flex justify-center">
-          <button
-            type="button"
-            onClick={onAbout}
-            data-testid="about-credit"
-            className="flex items-center gap-2 rounded-full border bg-background py-1 pr-3 pl-1 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            <DeveloperAvatar className="size-5" />
-            <span>
-              Built by <span className="font-medium text-foreground">{DEVELOPER.name}</span>
-            </span>
-          </button>
+          <BuiltByChip onClick={onAbout} testId="about-credit" />
         </div>
       </div>
     </main>
+  );
+}
+
+/** "Built by …" with the developer's photo; opens About. Shown at the top and the bottom of the start page. */
+function BuiltByChip({ onClick, testId }: { onClick: () => void; testId: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      data-testid={testId}
+      className="flex items-center gap-2 rounded-full border bg-background py-1 pr-3 pl-1 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
+      <DeveloperAvatar className="size-5" />
+      <span>
+        Built by <span className="font-medium text-foreground">{DEVELOPER.name}</span>
+      </span>
+    </button>
   );
 }
