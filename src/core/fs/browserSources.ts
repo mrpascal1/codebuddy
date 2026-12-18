@@ -1,4 +1,5 @@
 import { classifyFile, isPathIncluded, shouldEnterDir, type ScanOptions } from '@/core/scan/ignore';
+import { slicer } from './slice';
 import type { ProjectFile, ProjectSource } from './types';
 
 /** Chrome/Edge: a FileSystemDirectoryHandle from showDirectoryPicker() or drag-and-drop. */
@@ -11,6 +12,7 @@ export class HandleSource implements ProjectSource {
 
   async *files(opts: ScanOptions, signal?: AbortSignal): AsyncIterable<ProjectFile> {
     const stack: { dir: FileSystemDirectoryHandle; rel: string }[] = [{ dir: this.root, rel: '' }];
+    const pause = slicer();
     while (stack.length) {
       signal?.throwIfAborted();
       const { dir, rel } = stack.pop()!;
@@ -20,6 +22,7 @@ export class HandleSource implements ProjectSource {
           if (shouldEnterDir(rel, entry.name, opts)) stack.push({ dir: entry as FileSystemDirectoryHandle, rel: childRel });
           continue;
         }
+        await pause();
         const kind = classifyFile(childRel);
         if (!kind) continue;
         const file = await (entry as FileSystemFileHandle).getFile();
@@ -39,7 +42,10 @@ export class FileListSource implements ProjectSource {
   }
 
   async *files(opts: ScanOptions, signal?: AbortSignal): AsyncIterable<ProjectFile> {
+    // Without the pauses, 50k files are listed in one task of several seconds (the generator only awaits microtasks).
+    const pause = slicer();
     for (let i = 0; i < this.list.length; i++) {
+      await pause();
       if (i % 2000 === 0) signal?.throwIfAborted();
       const file = this.list[i]!;
       const full = file.webkitRelativePath || file.name;
@@ -61,6 +67,7 @@ export class EntrySource implements ProjectSource {
 
   async *files(opts: ScanOptions, signal?: AbortSignal): AsyncIterable<ProjectFile> {
     const stack: { dir: FileSystemDirectoryEntry; rel: string }[] = [{ dir: this.root, rel: '' }];
+    const pause = slicer();
     while (stack.length) {
       signal?.throwIfAborted();
       const { dir, rel } = stack.pop()!;
@@ -70,6 +77,7 @@ export class EntrySource implements ProjectSource {
           if (shouldEnterDir(rel, entry.name, opts)) stack.push({ dir: entry as FileSystemDirectoryEntry, rel: childRel });
           continue;
         }
+        await pause();
         const kind = classifyFile(childRel);
         if (!kind) continue;
         const file = await new Promise<File>((res, rej) => (entry as FileSystemFileEntry).file(res, rej));

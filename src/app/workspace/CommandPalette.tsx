@@ -9,6 +9,25 @@ export type WorkspaceView = 'modules' | 'code' | 'di' | 'libraries' | 'insights'
 
 /** Classes are only listed once something is typed, and at most this many. */
 const MAX_CLASSES = 40;
+/** Past this many modules (or libraries) the list is narrowed by the typed text first, and capped at LIST_CAP. */
+const BIG_LIST = 200;
+const LIST_CAP = 50;
+
+/**
+ * Items whose search text holds every typed word. Small lists are left whole for the palette's own fuzzy matching;
+ * on 1,000 modules that matching re-scores and redraws every item on each keystroke (over 100 ms).
+ */
+function narrow<T>(items: T[], text: (t: T) => string, q: string): T[] {
+  if (items.length <= BIG_LIST) return items;
+  const words = q.split(/\s+/).filter(Boolean);
+  const out: T[] = [];
+  for (const it of items) {
+    if (out.length >= LIST_CAP) break;
+    const t = text(it).toLowerCase();
+    if (words.every((w) => t.includes(w))) out.push(it);
+  }
+  return out;
+}
 
 interface Props {
   open: boolean;
@@ -52,6 +71,8 @@ export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary,
     });
     return { bindings, containers: model.di.containers.filter((c) => c.name.toLowerCase().includes(q)).slice(0, MAX_CLASSES) };
   }, [model, q]);
+  const modules = useMemo(() => narrow(model.modules, (m) => `${m.build ?? ''} ${m.path} ${m.id} ${m.namespace ?? ''}`, q), [model, q]);
+  const libraries = useMemo(() => narrow(model.libraries, (l) => `${l.id} ${l.aliases.join(' ')}`, q), [model, q]);
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange} title="Search" description="Jump to a module, library or view">
       <Command>
@@ -94,7 +115,7 @@ export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary,
             </CommandItem>
           </CommandGroup>
           <CommandGroup heading="Modules">
-            {model.modules.map((m) => (
+            {modules.map((m) => (
               <CommandItem key={m.id} value={`module ${m.id} ${m.namespace ?? ''}`} onSelect={run(() => onModule(m.id))}>
                 <KindDot kind={m.kind} />
                 <span className="font-mono">{m.build ? `${m.build} ${m.path}` : m.path}</span>
@@ -136,7 +157,7 @@ export function CommandPalette({ open, onOpenChange, model, onModule, onLibrary,
             </CommandGroup>
           )}
           <CommandGroup heading="Libraries">
-            {model.libraries.map((l) => (
+            {libraries.map((l) => (
               <CommandItem key={l.id} value={`library ${l.id} ${l.aliases.join(' ')}`} onSelect={run(() => onLibrary(l.id))}>
                 <Boxes />
                 <span className="font-mono">{l.id}</span>

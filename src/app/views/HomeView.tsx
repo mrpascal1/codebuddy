@@ -1,17 +1,20 @@
-import { useRef, useState, type DragEvent } from 'react';
-import { Boxes, FileJson, FolderOpen, Layers, Library, Lock, Network, Package, Puzzle, Upload } from 'lucide-react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { Boxes, FileJson, FolderOpen, FolderX, Layers, Library, Lock, Network, Package, Puzzle, Upload } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { FileListSource, pickDirectory, sourceFromDrop, supportsDirectoryPicker } from '@/core/fs/browserSources';
+import { sourceFromDrop } from '@/core/fs/browserSources';
+import { useFolderPicker } from './useFolderPicker';
 import type { ProjectSource } from '@/core/fs/types';
 import type { ScanOptions } from '@/core/scan/ignore';
 import { Logo } from '@/app/shell/AppHeader';
 import { DeveloperAvatar } from '@/app/about/AboutDialog';
 import { DEVELOPER } from '@/app/about/developer';
-import { parseSnapshot, SnapshotError, type Snapshot } from '@/core/snapshot';
+import type { Snapshot } from '@/core/snapshot';
+import { AnalysisSession } from '@/app/analysis/session';
 
 const FEATURES = [
   { icon: Boxes, label: 'Modules' },
@@ -26,31 +29,33 @@ interface Props {
   options: ScanOptions;
   onOptionsChange: (o: ScanOptions) => void;
   onOpen: (source: ProjectSource) => void;
-  onSnapshot: (snapshot: Snapshot) => void;
+  /** Takes ownership of the session. */
+  onSnapshot: (snapshot: Snapshot, session: AnalysisSession) => void;
   onAbout: () => void;
+  /** The last folder opened had nothing CodeBuddy reads (its name, or '' when the browser didn't say). */
+  emptyFolder?: string;
 }
 
-export function HomeView({ options, onOptionsChange, onOpen, onSnapshot, onAbout }: Props) {
-  const inputRef = useRef<HTMLInputElement>(null);
+export function HomeView({ options, onOptionsChange, onOpen, onSnapshot, onAbout, emptyFolder }: Props) {
   const jsonRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const canPick = supportsDirectoryPicker();
-
-  const open = async () => {
-    if (!canPick) return inputRef.current?.click();
-    try {
-      const src = await pickDirectory();
-      if (src) onOpen(src);
-    } catch (e) {
-      toast.error('Could not open the folder', { description: e instanceof Error ? e.message : String(e) });
-    }
-  };
+  const [empty, setEmpty] = useState(emptyFolder);
+  useEffect(() => setEmpty(emptyFolder), [emptyFolder]);
+  const { open, input, canPick } = useFolderPicker(
+    (src) => {
+      setEmpty(undefined);
+      onOpen(src);
+    },
+    (folder) => setEmpty(folder ?? ''),
+  );
 
   const openJson = async (file: File) => {
     try {
-      onSnapshot(parseSnapshot(await file.text()));
+      // Parsed in a worker: a large file would otherwise hold up the page for seconds.
+      const { snapshot, session } = await AnalysisSession.openSnapshot(await file.text());
+      onSnapshot(snapshot, session);
     } catch (e) {
-      toast.error('Could not open the saved analysis', { description: e instanceof SnapshotError ? e.message : String(e) });
+      toast.error('Could not open the saved analysis', { description: e instanceof Error ? e.message : String(e) });
     }
   };
 
@@ -128,26 +133,23 @@ export function HomeView({ options, onOptionsChange, onOpen, onSnapshot, onAbout
               e.currentTarget.value = '';
             }}
           />
-          <input
-            ref={inputRef}
-            type="file"
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
-            data-testid="folder-input"
-            {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
-            onChange={(e) => {
-              const files = e.currentTarget.files;
-              if (files?.length) onOpen(new FileListSource(Array.from(files)));
-              e.currentTarget.value = '';
-            }}
-          />
+          {input}
           {!canPick && (
             <p className="max-w-sm text-center text-xs text-muted-foreground">
               This browser opens folders as a one-time upload; to re-scan after changes, open the folder again. Chrome and Edge can re-scan in place.
             </p>
           )}
         </section>
+        {empty !== undefined && (
+          <Alert className="mt-4" data-testid="empty-folder">
+            <FolderX />
+            <AlertTitle>{empty ? <>Nothing to read in <span className="font-mono">{empty}</span></> : 'That folder is empty'}</AlertTitle>
+            <AlertDescription>
+              CodeBuddy found no Gradle build scripts, Kotlin, Java, manifest or properties files in it (build output, .git, .gradle and IDE folders
+              are skipped). Open the folder that contains settings.gradle or settings.gradle.kts.
+            </AlertDescription>
+          </Alert>
+        )}
 
         <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border bg-card px-4 py-3">
           <div>

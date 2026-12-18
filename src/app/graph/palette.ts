@@ -60,7 +60,7 @@ export const LIGHT_TOKENS = {
   '--background': '#ffffff',
   '--foreground': '#0a0a0a',
   '--card': '#ffffff',
-  '--muted-foreground': '#737373',
+  '--muted-foreground': '#696969',
   '--border': '#e5e5e5',
   '--destructive': '#e7000b',
 } as const;
@@ -109,9 +109,10 @@ export function rampColor(step: number, theme: 'light' | 'dark'): string {
  * Class-quality levels, low → very high: green, dark green, yellow, orange, red (CodeMR's order). Checked with the
  * data-viz validator per mode (light on white: CVD ΔE ≥ 11.0, normal ≥ 17.9; dark on #262626: CVD ≥ 8.1, normal
  * ≥ 15.5). Low and medium-high sit under 3:1 on white, so the level is always written next to the colour too.
+ * Light low-medium is #1b7f37 (was #1f8a3c, 4.4:1 under the badge's white text; now 5.1:1, same validator results).
  */
 const LEVEL_COLORS = {
-  light: ['#7cc77a', '#1f8a3c', '#d9b000', '#e8641c', '#a8192f'],
+  light: ['#7cc77a', '#1b7f37', '#d9b000', '#e8641c', '#a8192f'],
   dark: ['#5cb562', '#2a7e40', '#bf9800', '#d4581d', '#b0285e'],
 };
 

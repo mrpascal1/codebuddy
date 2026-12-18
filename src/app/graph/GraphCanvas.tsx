@@ -4,8 +4,10 @@ import { ArrowDown, ArrowRight, Group, Loader2, Maximize, Minus, Plus } from 'lu
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTheme, type Theme } from '@/app/theme/ThemeProvider';
+import { isAbort } from './elkLayout';
 import { DEFAULT_LAYOUT, NODE_H, layoutGraph, type LayoutOptions } from './layout';
 import { highlightColors, mix, token } from './palette';
+import { nextFrame } from '@/core/fs/slice';
 
 /** What a graph view hands the canvas: plain nodes, edges and boxes, with colours given as keys. */
 export interface DrawNode {
@@ -81,6 +83,7 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
   const { theme } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<Core | null>(null);
+  const boundsRef = useRef<Bounds | null>(null);
   // Uncontrolled when the workspace doesn't keep the layout options.
   const [ownLayout, setOwnLayout] = useState<LayoutOptions>(DEFAULT_LAYOUT);
   const { direction, grouped } = layout ?? ownLayout;
@@ -187,7 +190,9 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
           'target-arrow-color': edgeInk,
           'target-arrow-shape': 'triangle',
           'arrow-scale': 0.8,
-          'curve-style': 'bezier',
+          // Large graphs: straight lines. Curves make Cytoscape recompute every edge's control points on each pan
+          // or zoom frame (~130 ms on 1000 modules); straight edges keep frames well under 100 ms.
+          'curve-style': webgl ? 'straight' : 'bezier',
         },
       },
       { selector: 'edge[?inherits]', style: { 'target-arrow-fill': 'hollow', 'arrow-scale': 1.1 } },
@@ -205,7 +210,7 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
         style: { 'border-width': 3, 'underlay-color': 'data(stroke)', 'underlay-padding': 5, 'underlay-opacity': 0.25, 'underlay-shape': 'round-rectangle' },
       },
     ] as StylesheetJson;
-  }, [theme]);
+  }, [theme, webgl]);
 
   useEffect(() => {
     cyRef.current?.style(style);
@@ -216,10 +221,11 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
     const cy = cyRef.current;
     if (!cy) return;
     let stale = false;
+    const cancel = new AbortController();
     const groups = grouped ? graph.groups : [];
     setBusy(true);
     setError(null);
-    layoutGraph(graph, { direction, grouped })
+    layoutGraph(graph, { direction, grouped }, cancel.signal)
       .then((laid) => {
         if (stale || !cyRef.current) return;
         const parentOf = (id: string | undefined) => (id && laid.groups.has(id) ? id : undefined);
@@ -259,21 +265,33 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
             data: { id: e.id, source: e.source, target: e.target, width, cycleWidth: Math.max(2, width), dash: e.dash ?? 'solid', inferred: e.inferred, inherits: e.inherits, cycle: markedRef.current?.has(e.id) || undefined },
           });
         }
-        cy.batch(() => {
+        const bounds = { x1: 0, y1: 0, x2: laid.width, y2: laid.height };
+        boundsRef.current = bounds;
+        // Large graphs go in a few hundred elements per task, so the page keeps answering while Cytoscape styles
+        // them and draws their labels. Parents first (groups are listed outermost first), then nodes, then edges.
+        const add = async () => {
           cy.elements().remove();
-          cy.add(els);
-        });
-        fitGraph(cy);
-        setBusy(false);
-        applySelection(cy, selectionRef.current);
+          fitTo(cy, bounds);
+          for (let i = 0; i < els.length; i += ADD_CHUNK) {
+            if (i > 0) await nextFrame();
+            if (stale || !cyRef.current) return;
+            const part = els.slice(i, i + ADD_CHUNK);
+            cy.batch(() => cy.add(part));
+          }
+          setBusy(false);
+          void applySelection(cy, selectionRef.current);
+        };
+        return add();
       })
       .catch((e: unknown) => {
-        if (stale) return;
+        if (stale || isAbort(e)) return;
         setBusy(false);
         setError(e instanceof Error ? e.message : String(e));
       });
     return () => {
       stale = true;
+      // Nobody waits for this layout any more (graph changed or view closed): stop it unless an export needs it too.
+      cancel.abort();
     };
     // theme only changes colors, handled by recoloring below
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -295,7 +313,7 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
 
   useEffect(() => {
     const cy = cyRef.current;
-    if (cy) applySelection(cy, selection, true);
+    if (cy) void applySelection(cy, selection, true);
   }, [selection]);
 
   // New colour keys (e.g. colour by metric) without a new layout.
@@ -320,6 +338,11 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
     if (!cy) return;
     cy.batch(() => cy.edges().forEach((e) => void e.data('cycle', marked?.has(e.id()) || undefined)));
   }, [marked]);
+
+  const fit = () => {
+    const cy = cyRef.current;
+    if (cy && boundsRef.current) fitTo(cy, boundsRef.current);
+  };
 
   const zoomBy = (f: number) => {
     const cy = cyRef.current;
@@ -356,7 +379,7 @@ export function GraphCanvas({ graph, colorOf, selection, onSelectNode, onSelectE
         <CanvasButton label="Zoom out" onClick={() => zoomBy(0.8)}>
           <Minus />
         </CanvasButton>
-        <CanvasButton label="Fit to screen" onClick={() => cyRef.current && fitGraph(cyRef.current)}>
+        <CanvasButton label="Fit to screen" onClick={fit}>
           <Maximize />
         </CanvasButton>
         <div className="mx-1 my-0.5 h-px bg-border" />
@@ -384,18 +407,39 @@ function CanvasButton({ label, onClick, children, pressed }: { label: string; on
   );
 }
 
-/** Fits the whole graph, but never zooms past 1.25× so small graphs keep a readable size. */
-function fitGraph(cy: Core) {
-  cy.fit(undefined, 32);
-  if (cy.zoom() > 1.25) {
-    cy.zoom(1.25);
-    cy.center();
-  }
+/** Elements added to Cytoscape per task. */
+const ADD_CHUNK = 200;
+/** Room around the graph when fitting, in screen pixels (group labels sit just above their boxes). */
+const FIT_PADDING = 32;
+
+type Bounds = { x1: number; y1: number; x2: number; y2: number };
+
+/**
+ * Fits the laid-out graph, but never zooms past 1.25× so small graphs keep a readable size. Uses the layout's own
+ * bounds rather than cy.fit(), which measures every element (a few hundred ms on 4,000 elements).
+ */
+function fitTo(cy: Core, b: Bounds) {
+  const w = Math.max(1, b.x2 - b.x1);
+  const h = Math.max(1, b.y2 - b.y1 + 20);
+  const zoom = Math.max(cy.minZoom(), Math.min(1.25, cy.maxZoom(), (cy.width() - 2 * FIT_PADDING) / w, (cy.height() - 2 * FIT_PADDING) / h));
+  const cx = (b.x1 + b.x2) / 2;
+  const cyy = (b.y1 + b.y2) / 2 - 10;
+  cy.viewport({ zoom, pan: { x: cy.width() / 2 - cx * zoom, y: cy.height() / 2 - cyy * zoom } });
 }
 
-function applySelection(cy: Core, selection: CanvasSelection, center = false) {
+/** Elements whose classes change per frame when a selection fades the rest of a large graph. */
+const FADE_CHUNK = 200;
+
+/**
+ * Highlights the selection and fades everything else. On large graphs the fading goes a few hundred elements per
+ * frame: Cytoscape restyles every changed element in the next frame, and 4,000 at once take well over 100 ms.
+ */
+async function applySelection(cy: Core, selection: CanvasSelection, center = false) {
+  const run = ((cy.scratch('_selRun') as number | undefined) ?? 0) + 1;
+  cy.scratch('_selRun', run);
+  let fade = cy.collection();
   cy.batch(() => {
-    cy.elements().removeClass('faded out in picked');
+    cy.elements('.faded, .out, .in, .picked').removeClass('faded out in picked');
     if (!selection) return;
     const el = cy.getElementById(selection.id);
     if (el.empty()) return;
@@ -403,16 +447,27 @@ function applySelection(cy: Core, selection: CanvasSelection, center = false) {
       const outgoing = el.outgoers('edge');
       const incoming = el.incomers('edge');
       const keep = el.union(outgoing).union(incoming).union(outgoing.targets()).union(incoming.sources());
-      cy.elements().not(keep).not(':parent').addClass('faded');
+      fade = cy.elements().not(keep).not(':parent');
       outgoing.addClass('out');
       incoming.addClass('in');
       el.addClass('picked');
     } else {
       const keep = el.union(el.connectedNodes());
-      cy.elements().not(keep).not(':parent').addClass('faded');
+      fade = cy.elements().not(keep).not(':parent');
       el.addClass('picked');
     }
   });
+  centerOn(cy, selection, center);
+  for (let i = 0; i < fade.length; i += FADE_CHUNK) {
+    if (i > 0) await nextFrame();
+    // A newer selection (or a new graph) took over.
+    if (cy.destroyed() || cy.scratch('_selRun') !== run) return;
+    const part = fade.slice(i, i + FADE_CHUNK);
+    cy.batch(() => part.addClass('faded'));
+  }
+}
+
+function centerOn(cy: Core, selection: CanvasSelection, center: boolean) {
   if (center) {
     const el = cy.getElementById(selection?.id ?? '');
     if (el.nonempty()) {

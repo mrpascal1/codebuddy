@@ -1,6 +1,6 @@
 import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
 import type { Box } from '@/core/export/scene';
-import { elkLayout } from './elkLayout';
+import { abortError, elkLayout } from './elkLayout';
 import type { DrawGraph, DrawGroup } from './GraphCanvas';
 
 export const NODE_H = 30;
@@ -39,12 +39,74 @@ export interface GraphLayout {
   height: number;
 }
 
+/** Finished layouts kept for the session (in memory only), so going back to a view or exporting it is instant. */
+const CACHE_SIZE = 30;
+const done = new Map<string, ElkNode>();
+/** Layouts in progress, shared by everyone asking for the same graph; stopped when the last of them gives up. */
+const running = new Map<string, { result: Promise<ElkNode>; stop: AbortController; users: number }>();
+
+function cachedLayout(root: ElkNode, signal?: AbortSignal): Promise<ElkNode> {
+  const key = JSON.stringify(root);
+  const hit = done.get(key);
+  if (hit) {
+    // Most recently used last.
+    done.delete(key);
+    done.set(key, hit);
+    return Promise.resolve(hit);
+  }
+  let job = running.get(key);
+  if (!job) {
+    const stop = new AbortController();
+    const result = elkLayout(root, stop.signal).then((out) => {
+      done.set(key, out);
+      if (done.size > CACHE_SIZE) done.delete(done.keys().next().value!);
+      return out;
+    });
+    result.then(
+      () => running.delete(key),
+      () => running.delete(key),
+    );
+    job = { result, stop, users: 0 };
+    running.set(key, job);
+  }
+  const mine = job;
+  mine.users++;
+  return new Promise<ElkNode>((resolve, reject) => {
+    let settled = false;
+    const leave = () => {
+      if (settled) return;
+      settled = true;
+      if (--mine.users === 0) mine.stop.abort();
+      reject(abortError());
+    };
+    if (signal?.aborted) return leave();
+    signal?.addEventListener('abort', leave, { once: true });
+    mine.result.then(
+      (out) => {
+        if (settled) return;
+        settled = true;
+        mine.users--;
+        signal?.removeEventListener('abort', leave);
+        resolve(out);
+      },
+      (e: unknown) => {
+        if (settled) return;
+        settled = true;
+        mine.users--;
+        signal?.removeEventListener('abort', leave);
+        reject(e);
+      },
+    );
+  });
+}
+
 /**
- * Lays a graph out with ELK (in a worker). ELK wants a tree: groups nest in groups, nodes sit in their group. Each
+ * Lays a graph out with ELK (in a worker). Results are cached by the graph's content and options; `signal` cancels
+ * this caller's interest. ELK wants a tree: groups nest in groups, nodes sit in their group. Each
  * box is laid out on its own (SEPARATE_CHILDREN), then boxes are arranged by the links between them; laying out the
  * whole hierarchy at once spreads large graphs very wide.
  */
-export async function layoutGraph(graph: DrawGraph, { direction, grouped }: LayoutOptions): Promise<GraphLayout> {
+export async function layoutGraph(graph: DrawGraph, { direction, grouped }: LayoutOptions, signal?: AbortSignal): Promise<GraphLayout> {
   const groups = grouped ? graph.groups : [];
   const groupIds = new Set(groups.map((g) => g.id));
   const parentOf = (id: string | undefined) => (id && groupIds.has(id) ? id : undefined);
@@ -105,7 +167,7 @@ export async function layoutGraph(graph: DrawGraph, { direction, grouped }: Layo
     container.edges!.push({ id: `elk:${key}`, sources: [childA], targets: [childB] } satisfies ElkExtendedEdge);
   }
 
-  const out = await elkLayout(root);
+  const out = await cachedLayout(root, signal);
   // Groups with nothing in them (all members filtered away) are left out.
   const used = new Set<string>();
   for (const n of graph.nodes) for (let p = parentOf(n.parent); p && !used.has(p); p = groupParent.get(p)) used.add(p);

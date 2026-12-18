@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ChevronRight, CircleDot, Gauge, LayoutDashboard, SlidersHorizontal, SquareDashed, SunMedium, Table2 } from 'lucide-react';
+import { ChevronRight, CircleDot, Gauge, LayoutDashboard, Loader2, SlidersHorizontal, SquareDashed, SunMedium, Table2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -16,6 +16,8 @@ import { buildHierarchy, colorByLabel, COLOR_BY_GROUPS, findNode, pathTo, type M
 
 interface Props {
   model: ProjectModel;
+  /** The metrics haven't arrived from the worker yet. */
+  loading?: boolean;
   report: QualityReport;
   levels: Map<number, RowLevels>;
   thresholds: Thresholds;
@@ -28,7 +30,7 @@ interface Props {
 }
 
 /** Class quality: how much code sits at each level, the maps, and every class with its metrics. */
-export function QualityView({ model, report, levels, thresholds, state, onState, selectedUnit, onSelect, onThresholds, modulePath }: Props) {
+export function QualityView({ model, loading, report, levels, thresholds, state, onState, selectedUnit, onSelect, onThresholds, modulePath }: Props) {
   const tree = useMemo(() => buildHierarchy(model, report, levels, state.colorBy, modulePath), [model, report, levels, state.colorBy, modulePath]);
   const zoom = findNode(tree, state.root) ?? tree;
 
@@ -46,18 +48,27 @@ export function QualityView({ model, report, levels, thresholds, state, onState,
     );
   }
 
+  if (loading) {
+    return (
+      <div className="flex size-full items-center justify-center gap-2 p-8 text-sm text-muted-foreground" role="status" data-testid="quality-view" data-loading="true">
+        <Loader2 className="size-4 animate-spin" aria-hidden /> Measuring classes…
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full min-w-0 flex-col" data-testid="quality-view">
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2">
+        {/* These tabs switch the view below; there are no tab panels for them to point at. */}
         <Tabs value={state.section} onValueChange={(v) => onState({ ...state, section: v as QualitySection })}>
           <TabsList>
-            <TabsTrigger value="overview" data-testid="quality-tab-overview">
+            <TabsTrigger aria-controls={undefined} value="overview" data-testid="quality-tab-overview">
               <LayoutDashboard /> Overview
             </TabsTrigger>
-            <TabsTrigger value="map" data-testid="quality-tab-map">
+            <TabsTrigger aria-controls={undefined} value="map" data-testid="quality-tab-map">
               <SquareDashed /> Map
             </TabsTrigger>
-            <TabsTrigger value="classes" data-testid="quality-tab-classes">
+            <TabsTrigger aria-controls={undefined} value="classes" data-testid="quality-tab-classes">
               <Table2 /> Classes
             </TabsTrigger>
           </TabsList>

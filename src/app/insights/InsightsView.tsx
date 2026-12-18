@@ -43,9 +43,10 @@ export function InsightsView({ model, insights, rules, results, state, onState, 
   return (
     <div className="flex h-full min-w-0 flex-col" data-testid="insights-view">
       <div className="flex shrink-0 items-center gap-3 border-b px-4 py-2">
+        {/* These tabs switch the view below; there are no tab panels for them to point at. */}
         <Tabs value={state.section} onValueChange={(v) => onState({ ...state, section: v as InsightsSection })}>
           <TabsList>
-            <TabsTrigger value="cycles" data-testid="insights-cycles">
+            <TabsTrigger aria-controls={undefined} value="cycles" data-testid="insights-cycles">
               <Repeat2 /> Cycles
               {cycleCount > 0 && (
                 <Badge variant="secondary" className="ml-0.5 h-4 px-1 font-mono text-[10px]">
@@ -53,10 +54,10 @@ export function InsightsView({ model, insights, rules, results, state, onState, 
                 </Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="metrics" data-testid="insights-metrics">
+            <TabsTrigger aria-controls={undefined} value="metrics" data-testid="insights-metrics">
               <ChartColumn /> Metrics
             </TabsTrigger>
-            <TabsTrigger value="rules" data-testid="insights-rules">
+            <TabsTrigger aria-controls={undefined} value="rules" data-testid="insights-rules">
               <Ruler /> Rules
               {breaks > 0 && (
                 <Badge variant="secondary" className="ml-0.5 h-4 px-1 font-mono text-[10px]">

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/sonner';
 import { ThemeProvider } from '@/app/theme/ThemeProvider';
@@ -15,11 +15,14 @@ import { DEFAULT_SCAN_OPTIONS, type ScanOptions } from '@/core/scan/ignore';
 import type { Snapshot } from '@/core/snapshot';
 import type { ArchRule } from '@/core/analysis/rules';
 import type { Thresholds } from '@/core/quality/levels';
+import { AnalysisSession } from '@/app/analysis/session';
+import { ErrorBoundary } from '@/app/shell/ErrorBoundary';
 
 type Screen =
-  | { kind: 'home' }
+  /** `empty`: the folder just opened had nothing to read (its name, '' when unknown). */
+  | { kind: 'home'; empty?: string }
   | { kind: 'analyzing'; source: ProjectSource }
-  | { kind: 'workspace'; model: ProjectModel; filter: GraphFilter; origin: string; source?: ProjectSource; run: number };
+  | { kind: 'workspace'; model: ProjectModel; session: AnalysisSession; filter: GraphFilter; origin: string; source?: ProjectSource; run: number };
 
 let runs = 0;
 
@@ -36,11 +39,27 @@ export function App() {
   // Edited quality thresholds (only those that differ from the defaults), kept like rules.
   const [thresholds, setThresholds] = useState<Partial<Thresholds>>({});
 
-  const openSnapshot = (s: Snapshot) => {
+  // Each workspace owns a worker holding its model; it stops when the workspace goes away.
+  const session = screen.kind === 'workspace' ? screen.session : undefined;
+  const lastSession = useRef<AnalysisSession | undefined>(undefined);
+  useEffect(() => {
+    if (lastSession.current && lastSession.current !== session) lastSession.current.dispose();
+    lastSession.current = session;
+  }, [session]);
+  useEffect(() => () => lastSession.current?.dispose(), []);
+
+  const openFolder = (source: ProjectSource) => {
+    setCarryFilter(DEFAULT_FILTER);
+    setRules([]);
+    setThresholds({});
+    setScreen({ kind: 'analyzing', source });
+  };
+
+  const openSnapshot = (s: Snapshot, session: AnalysisSession) => {
     const when = s.createdAt ? new Date(s.createdAt).toLocaleString() : 'unknown date';
     setRules(s.settings.rules);
     setThresholds(s.settings.thresholds);
-    setScreen({ kind: 'workspace', model: s.model, filter: s.settings.filter, origin: `Saved analysis from ${when}`, run: ++runs });
+    setScreen({ kind: 'workspace', model: s.model, session, filter: s.settings.filter, origin: `Saved analysis from ${when}`, run: ++runs });
   };
 
   return (
@@ -48,17 +67,15 @@ export function App() {
       <TooltipProvider delayDuration={300}>
         <div className="flex h-dvh flex-col">
           <AppHeader onSystemCheck={() => setCheckOpen(true)} onAbout={openAbout} />
+          {/* A new screen (or a new workspace) starts with a fresh boundary. */}
+          <ErrorBoundary key={screen.kind === 'workspace' ? `w${screen.run}` : screen.kind} onReset={() => setScreen({ kind: 'home' })}>
           {screen.kind === 'home' && (
             <HomeView
               options={options}
               onOptionsChange={setOptions}
-              onOpen={(source) => {
-                setCarryFilter(DEFAULT_FILTER);
-                setRules([]);
-                setThresholds({});
-                setScreen({ kind: 'analyzing', source });
-              }}
+              onOpen={openFolder}
               onSnapshot={openSnapshot}
+              emptyFolder={screen.empty}
               onAbout={openAbout}
             />
           )}
@@ -67,10 +84,13 @@ export function App() {
               source={screen.source}
               options={options}
               onCancel={() => setScreen({ kind: 'home' })}
-              onDone={(model) =>
+              onEmpty={(folder) => setScreen({ kind: 'home', empty: folder ?? '' })}
+              onOpen={openFolder}
+              onDone={({ model, session }) =>
                 setScreen({
                   kind: 'workspace',
                   model,
+                  session,
                   filter: carryFilter,
                   source: screen.source,
                   origin: `Analyzed in ${model.stats.ms < 1000 ? `${model.stats.ms} ms` : `${(model.stats.ms / 1000).toFixed(1)} s`}`,
@@ -83,6 +103,7 @@ export function App() {
             <Workspace
               key={screen.run}
               model={screen.model}
+              session={screen.session}
               initialFilter={screen.filter}
               rules={rules}
               onRulesChange={setRules}
@@ -101,6 +122,7 @@ export function App() {
               onAbout={openAbout}
             />
           )}
+          </ErrorBoundary>
         </div>
         <SystemCheckDialog open={checkOpen} onOpenChange={setCheckOpen} />
         <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />

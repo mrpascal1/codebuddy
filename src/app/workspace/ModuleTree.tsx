@@ -5,6 +5,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import type { Module, ProjectModel } from '@/core/model';
 import { KindDot } from './parts';
+import { VirtualRows } from '@/app/shell/VirtualRows';
 
 interface TreeNode {
   key: string;
@@ -80,12 +81,26 @@ export function ModuleTree({ model, selectedId, onSelect }: Props) {
       return n;
     });
 
-  const row = (node: TreeNode, depth: number) => {
+  // The open part of the tree as a flat list of rows (drawn as a flat ARIA tree with levels, so only the rows in
+  // view need to be in the page).
+  const rows = useMemo(() => {
+    const out: { node: TreeNode; depth: number; pos: number; size: number }[] = [];
+    const walk = (nodes: TreeNode[], depth: number) =>
+      nodes.forEach((node, i) => {
+        out.push({ node, depth, pos: i + 1, size: nodes.length });
+        if (node.children.length && !collapsed.has(node.key)) walk(node.children, depth + 1);
+      });
+    walk(tree, 0);
+    return out;
+  }, [tree, collapsed]);
+
+  const row = (i: number) => {
+    const { node, depth, pos, size } = rows[i]!;
     const hasKids = node.children.length > 0;
     const open = !collapsed.has(node.key);
     const m = node.module;
     return (
-      <li key={node.key} role="treeitem" aria-expanded={hasKids ? open : undefined} aria-selected={m ? m.id === selectedId : undefined}>
+      <li key={node.key} role="treeitem" aria-level={depth + 1} aria-posinset={pos} aria-setsize={size} aria-expanded={hasKids ? open : undefined} aria-selected={m ? m.id === selectedId : undefined}>
         <div
           className={cn('group flex h-7 items-center gap-1 rounded-md pr-2 text-sm hover:bg-muted', m && m.id === selectedId && 'bg-accent text-accent-foreground')}
           style={{ paddingLeft: 4 + depth * 12 }}
@@ -113,9 +128,6 @@ export function ModuleTree({ model, selectedId, onSelect }: Props) {
             </button>
           )}
         </div>
-        {hasKids && open && (
-          <ul role="group">{node.children.map((c) => row(c, depth + 1))}</ul>
-        )}
       </li>
     );
   };
@@ -134,8 +146,14 @@ export function ModuleTree({ model, selectedId, onSelect }: Props) {
         <div className="p-2">
           {q ? (
             matches.length ? (
-              <ul role="listbox" aria-label="Matching modules">
-                {matches.map((m) => (
+              <VirtualRows
+                role="listbox"
+                aria-label="Matching modules"
+                count={matches.length}
+                rowHeight={28}
+                row={(i) => {
+                  const m = matches[i]!;
+                  return (
                   <li key={m.id} role="option" aria-selected={m.id === selectedId}>
                     <button
                       type="button"
@@ -146,13 +164,14 @@ export function ModuleTree({ model, selectedId, onSelect }: Props) {
                       <span className="truncate font-mono text-[12.5px]">{m.build ? `${m.build} ${m.path}` : m.path}</span>
                     </button>
                   </li>
-                ))}
-              </ul>
+                  );
+                }}
+              />
             ) : (
               <p className="px-2 py-6 text-center text-xs text-muted-foreground">No module matches “{query}”.</p>
             )
           ) : (
-            <ul role="tree" aria-label="Module tree">{tree.map((n) => row(n, 0))}</ul>
+            <VirtualRows role="tree" aria-label="Module tree" count={rows.length} rowHeight={28} row={row} />
           )}
         </div>
       </ScrollArea>

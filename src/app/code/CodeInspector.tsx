@@ -32,7 +32,7 @@ export interface CodeNav {
   onModule: (id: string) => void;
   onFocus: (id: string) => void;
   /** Open a node of the DI tab, and the bindings the filter shows. */
-  di?: { onNode: (id: string) => void; visible: Set<number> };
+  di?: { onNode: (id: string) => void; visible: ReadonlySet<number> };
   /** Class quality levels (top-level class index → its unit and levels) and the way to the Quality tab. */
   quality?: { of: (classIndex: number) => { unit: number; levels: RowLevels } | undefined; open: (unit: number) => void };
 }

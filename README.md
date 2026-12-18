@@ -63,7 +63,8 @@ Chrome/Edge use the native folder picker and can re-scan in place. Firefox/Safar
 | `npm run typecheck` | TypeScript check |
 | `npm test` | Unit and golden tests (Vitest, Node) |
 | `npm run fixtures` | Clone pinned open-source Android projects into `test/fixtures/oss/` (git-ignored) |
-| `npm run e2e` | Build first; then Playwright opens `dist/index.html` via `file://` in Chromium, Firefox and WebKit |
+| `npm run e2e` | Build first; then Playwright opens `dist/index.html` via `file://` in Chromium, Firefox and WebKit (includes an axe-core accessibility scan of every screen in both themes) |
+| `npm run stress` | Generates a 1,000-module, 50,000-file project into `test/fixtures/stress/` (once, git-ignored), builds, and checks the time, memory and freeze budgets in Chromium (see *Performance*) |
 
 The build also writes `dist/THIRD-PARTY-NOTICES.txt`: every npm package bundled into the HTML file (main bundle, workers and CSS imports) with its license text.
 
@@ -77,8 +78,53 @@ The **Release** workflow (`.github/workflows/release.yml`) then checks the tag m
 - Everything is inlined into one HTML file by `vite-plugin-singlefile`; wasm is embedded with the `?base64` import plugin in `vite.config.ts`.
 - Workers are classic (IIFE) inline blob workers: Chrome rejects module workers from `blob:` URLs on `file://`.
 - tree-sitter parses Java and Kotlin (`.kt` and `.gradle.kts`) in a pool of workers; the main thread reads file bytes and transfers them (WebKit workers can't read `File` objects from `file://`). In Chrome/Edge a re-scan re-parses only files whose size or date changed; that cache lives in memory only. Groovy `build.gradle` files use a focused tokenizer: the available Groovy grammar mis-parsed 38 of 42 real build files.
-- ELK layout runs in its own inline worker (`src/app/graph/elkLayout.ts`).
+- ELK layout runs in inline workers, one per layout so an unneeded one can be stopped (`src/app/graph/elkLayout.ts`); finished layouts are cached in memory (`src/app/graph/layout.ts`).
 - The analysis worker never reads files itself: under `file://`, WebKit workers cannot read any Blob. The main thread reads files when the worker asks and transfers the bytes (`src/workers/client.ts`).
+
+## Performance
+`npm run stress` opens a generated project of 1,000 modules and 50,000 Java and Kotlin files (84 MB; `scripts/gen-synthetic.ts`, seeded, so every run gets the same project) and walks every tab, sub-tab and dialog. Budgets, checked in Chromium:
+
+| Budget | Limit |
+|---|---|
+| Folder handed to the page → workspace shown | 30 s |
+| Peak memory of the test browser's processes | 4 GB |
+| Longest main-thread task (the page stops answering for that long) | 150 ms |
+
+Measured on an Apple M1 (8 cores, 16 GB), headless Chromium 159 (Playwright 1.66), December 2026:
+
+| | Before scale work (v1.0.0) | Now |
+|---|---|---|
+| Folder → workspace | 28.5 s | 27.5 s on a quiet machine; 30.5 s with other programs busy |
+| Peak memory | 2.8 GB | 2.3–2.6 GB |
+| Longest main-thread task | 6.4 s (and 0.3–0.9 s on most tab switches) | 135 ms (Cytoscape drawing a 4,000-element graph); most steps under 100 ms |
+| DI tab, 1,002 containers laid out | 39 s, and the next layout waited behind it | 39 s in its own worker; leaving the tab stops it, coming back is instant once done |
+
+The limit was 100 ms at first; it is 150 ms because the frames Cytoscape spends drawing the 4,000-element module graph take up to about 135 ms.
+
+The stress test runs headless but on the real GPU (`--enable-gpu --use-angle=metal`); pan and zoom frames are reported but not held to the 150 ms limit. It leaves out one task the app can't touch: for `<input webkitdirectory>` (the only way a test can hand over a folder) Chromium builds the 50,000-entry file list on the page's thread before CodeBuddy sees it, about 3 s here, the same on a page with nothing but that input. Chrome and Edge users pick folders through the native dialog, which has no such step; Firefox and Safari users always go through the input. Run it on an otherwise idle machine: other heavy programs slow every step.
+
+What keeps large projects responsive:
+- Reading the folder, parsing, linking classes and the DI graph run in workers; the main thread only lists files, in slices of a few milliseconds.
+- The analysis worker stays alive with the model. Class metrics, quality levels, rules and quality problems are worked out there on every filter, rule or threshold change; the views keep the last answer with an *Updating…* marker meanwhile. Saving an analysis as JSON is written there too.
+- Large replies come in pieces (arrays of more than 2,000 items are sent on their own), so the page never decodes one huge message.
+- Graphs are added to Cytoscape a few hundred elements per frame and fitted from the layout's own bounds; large graphs (over 1,500 elements) use the WebGL renderer and straight edges. Highlighting a selection fades the rest of a large graph a few hundred elements per frame too.
+- Finished layouts are kept in memory for the session (the 30 most recent), so going back to a view or exporting it is instant. A layout no view waits for any more is stopped, by ending its worker.
+- Long lists only draw what is on screen (module and DI trees) or a page at a time (100 Quality or Problems rows, 50 cycles); with more than 200 modules or libraries the ⌘K search narrows them by the typed words first and shows the first 50.
+- The Code and DI graphs, their level counts and the DI visibility are worked out only while their tab (or an inspector) needs them.
+
+## Limits
+- **Graph size:** the Code and DI tabs draw at most 2,000 nodes; past that they say how many there are and ask to narrow the view (a module, a package, a container, or a focus). Module graphs are always drawn whole.
+- **Memory:** a 50,000-file project needs about 2.5 GB of memory in Chromium. If a worker runs out of memory, CodeBuddy says so with tips (see *Troubleshooting*); if the whole tab runs out (Chrome's “Aw, Snap!”, Safari's “This webpage was reloaded”), the page can't catch it.
+- **Folder paths:** browsers only reveal a folder's name, never where it is on disk, so evidence shows paths from the project folder down.
+- **Re-scanning:** only Chrome and Edge can re-scan a folder in place; Firefox and Safari open it as a one-time upload.
+- **Static reading:** Gradle is never run. Anything decided at build time (plugins that add dependencies from code, conditions on the environment) is listed under Problems instead of guessed.
+
+## Troubleshooting
+- **“Nothing to read in …” on the start screen:** the folder has no Gradle, Kotlin, Java, manifest or `gradle.properties` files CodeBuddy reads. Build output (`build/`), `.git`, `.gradle`, IDE folders and `node_modules` are skipped. Open the folder that contains `settings.gradle` or `settings.gradle.kts`.
+- **“No Gradle project found in …”:** the folder has source files but no build scripts, usually because it is a module or a source folder inside the project. The screen lists what it found; *Pick another folder* opens the picker again.
+- **“The browser ran out of memory”:** close other tabs and apps, turn off *Include generated code*, use a 64-bit Chrome or Edge (which can give a tab the most memory), or open a smaller part of the project (one included build's folder, for example).
+- **“Something went wrong”:** an error CodeBuddy didn't expect while drawing a screen. Your files are not touched. *Copy details* copies the message, stack, CodeBuddy version and browser (nothing is sent anywhere); paste them into an issue on [GitHub](https://github.com/mrpascal1/codebuddy/issues) if you'd like it fixed. *Back to start* returns to the start screen.
+- **A graph says “… are too many to draw”:** narrow it: pick a module or package for the Code tab, a container for the DI tab, or focus on a node.
 
 ## Layout
 - `src/core/` — analysis, pure TypeScript, no DOM (runs in workers and in Node tests)
@@ -90,10 +136,11 @@ The **Release** workflow (`.github/workflows/release.yml`) then checks the tag m
   - `quality/` — class metrics gathered during the code walk (`collect.ts`), levels and thresholds (`levels.ts`), coupling and inheritance between visible classes (`metrics.ts`)
   - `export/` — writers with no DOM: SVG (`svg.ts`, from a laid-out `scene.ts`), Mermaid and DOT (`graphText.ts`), CSV (`csv.ts`) and a store-only ZIP (`zip.ts`)
   - `snapshot.ts` — the saved-analysis JSON format
-- `src/workers/` — analysis worker and its protocol
+- `src/workers/` — analysis worker (which keeps the model for the workspace, see `src/app/analysis/session.ts`), its protocol and the chunked replies (`chunks.ts`)
 - `src/app/` — React UI (shadcn/ui, Tailwind): `views/` screens, `workspace/` panels, `graph/` canvas and palette, `code/`, `di/`, `insights/` and `quality/` tabs (the quality maps use `d3-hierarchy` for layout and draw on a canvas), `about/` the About dialog (copy and links in `about/developer.ts`), `export/` the Export dialog, PNG drawing, CSV tables and the HTML report (`graph/layout.ts` and `graph/drawGraphs.ts` are shared by the views and the exports, so both draw the same graph)
 - `test/` — Vitest; `test/fixtures/synthetic/` small committed projects; `test/golden/` expected models of the pinned open-source projects
-- `e2e/` — Playwright file:// tests
+- `e2e/` — Playwright file:// tests, including the axe-core scan (`a11y.spec.ts`) and the empty / no-Gradle / crash screens (`states.spec.ts`)
+- `e2e-stress/` and `scripts/gen-synthetic.ts` — the 50,000-file stress test (`npm run stress`)
 - `.github/` — the release workflow and per-version release notes
 
 ## License

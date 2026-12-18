@@ -149,7 +149,18 @@ export function fileVisible(file: CodeFile, f: GraphFilter, choices: VariantChoi
 }
 
 /** Classes shown under the filter (generated R / BuildConfig never are; they have no source). */
-export function visibleClasses(model: ProjectModel, f: GraphFilter): Set<number> {
+const visibleCache = new WeakMap<ProjectModel, { f: GraphFilter; v: ReadonlySet<number> }>();
+
+/** Classes the filter shows; the last answer per model is kept (the code graph and the level counts both ask). */
+export function visibleClasses(model: ProjectModel, f: GraphFilter): ReadonlySet<number> {
+  const hit = visibleCache.get(model);
+  if (hit && hit.f === f) return hit.v;
+  const v = computeVisibleClasses(model, f);
+  visibleCache.set(model, { f, v });
+  return v;
+}
+
+function computeVisibleClasses(model: ProjectModel, f: GraphFilter): Set<number> {
   const code = model.code;
   const out = new Set<number>();
   if (!code) return out;
@@ -180,8 +191,11 @@ export function codeGraph(model: ProjectModel, f: GraphFilter, level: CodeLevel,
 
   const nodes = new Map<string, CodeNode>();
   const keyOfClass = new Map<number, string>();
+  // A scope without a focus keeps only its own classes (plus outside packages): the rest need no nodes.
+  const narrow = !only && !focus && scope;
   for (const i of visible) {
     const c = code.classes[i]!;
+    if (narrow && (c.module !== narrow.module || (narrow.package !== undefined && c.package !== narrow.package))) continue;
     const key = nodeKeyOf(level, c, i);
     keyOfClass.set(i, key);
     let n = nodes.get(key);
@@ -195,8 +209,28 @@ export function codeGraph(model: ProjectModel, f: GraphFilter, level: CodeLevel,
     n.classes.push(i);
   }
 
+  const focused = !only && !!focus && nodes.has(focus.id);
+  const scoped = !only && !focused && scope ? scope : undefined;
+  const inScope = (n: CodeNode) => !!scoped && n.module === scoped.module && (scoped.package === undefined || n.package === scoped.package);
+  // Without a focus, the number of nodes to draw is known before the links are built (outside packages don't count):
+  // a level that is too large to draw stops here, without going through every reference in the project.
+  if (!focused) {
+    let drawable = 0;
+    for (const n of nodes.values()) if (only ? only.has(n.id) : !scoped || inScope(n)) drawable++;
+    if (drawable > CODE_NODE_CAP) return { nodes: [], links: [], groups: [], tooLarge: drawable };
+  }
+
+  // Within a scope only references leaving the scope's classes can be kept, so only those are looked at (in the
+  // project's order, as when all are).
+  let edgeOrder: number[] | undefined;
+  if (scoped) {
+    edgeOrder = [];
+    for (const [ci, key] of keyOfClass) if (inScope(nodes.get(key)!)) for (const ei of idx.outgoing[ci]!) edgeOrder.push(ei);
+    edgeOrder.sort((a, b) => a - b);
+  }
+
   const links = new Map<string, CodeLink>();
-  code.edges.forEach((e: CodeEdge, ei) => {
+  const addEdge = (e: CodeEdge, ei: number) => {
     const a = keyOfClass.get(e.from);
     const b = keyOfClass.get(e.to);
     if (!a || !b || a === b) return;
@@ -207,11 +241,13 @@ export function codeGraph(model: ProjectModel, f: GraphFilter, level: CodeLevel,
     l.count += e.count;
     for (const k of e.kinds) if (!l.kinds.includes(k)) l.kinds.push(k);
     if (!e.inferred) l.inferred = false;
-  });
+  };
+  if (edgeOrder) for (const ei of edgeOrder) addEdge(code.edges[ei]!, ei);
+  else code.edges.forEach(addEdge);
 
   if (f.showExternal) {
     for (const n of [...nodes.values()]) {
-      if (n.type === 'external') continue;
+      if (n.type === 'external' || (scoped && !inScope(n))) continue;
       const perPkg = new Map<string, number>();
       for (const ci of n.classes) for (const u of code.classes[ci]!.external) perPkg.set(u.package, (perPkg.get(u.package) ?? 0) + u.names.length);
       for (const [pkg, count] of perPkg) {

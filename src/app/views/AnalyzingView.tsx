@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, CircleX, Loader2, RefreshCw, X } from 'lucide-react';
+import { ArrowLeft, Check, CircleX, FolderOpen, FolderSearch, Loader2, MemoryStick, RefreshCw, X } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import type { ProjectSource } from '@/core/fs/types';
-import type { ProjectModel } from '@/core/model';
 import type { FileKind, ScanOptions } from '@/core/scan/ignore';
-import { STAGES, runAnalysis, type PipelineProgress } from '@/app/analysis/runAnalysis';
+import { STAGES, runAnalysis, type Analysed, type PipelineProgress } from '@/app/analysis/runAnalysis';
+import { MEMORY_TIPS, NoProjectError, isOutOfMemory } from '@/app/analysis/errors';
+import { useFolderPicker } from './useFolderPicker';
 
 const KIND_LABEL: Record<FileKind, string> = {
   kotlin: 'Kotlin',
@@ -20,34 +21,48 @@ const KIND_LABEL: Record<FileKind, string> = {
   manifest: 'Android manifests',
 };
 
-type State = { phase: 'running'; progress: PipelineProgress } | { phase: 'error'; message: string };
+type State =
+  | { phase: 'running'; progress: PipelineProgress }
+  | { phase: 'error'; message: string; memory: boolean }
+  | { phase: 'no-gradle'; error: NoProjectError };
 
 interface Props {
   source: ProjectSource;
   options: ScanOptions;
-  onDone: (model: ProjectModel) => void;
+  /** Takes ownership of the session worker. */
+  onDone: (result: Analysed) => void;
   onCancel: () => void;
+  /** The folder had no file CodeBuddy reads: back to the start screen, which says so. */
+  onEmpty: (folder?: string) => void;
+  /** Another folder was picked from this screen. */
+  onOpen: (source: ProjectSource) => void;
 }
 
 /** Runs the analysis with staged progress; cancel stops the worker immediately. */
-export function AnalyzingView({ source, options, onDone, onCancel }: Props) {
+export function AnalyzingView({ source, options, onDone, onCancel, onEmpty, onOpen }: Props) {
   const [state, setState] = useState<State>({ phase: 'running', progress: { stage: 'read', done: 0, total: 0, files: {} } });
   const [attempt, setAttempt] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
   const done = useRef(onDone);
   done.current = onDone;
+  const empty = useRef(onEmpty);
+  empty.current = onEmpty;
+  const picker = useFolderPicker(onOpen, onEmpty);
 
   useEffect(() => {
     const ac = new AbortController();
     abortRef.current = ac;
     setState({ phase: 'running', progress: { stage: 'read', done: 0, total: 0, files: {} } });
     runAnalysis(source, options, (p) => !ac.signal.aborted && setState({ phase: 'running', progress: p }), ac.signal)
-      .then((model) => {
-        if (!ac.signal.aborted) done.current(model);
+      .then((result) => {
+        if (ac.signal.aborted) result.session.dispose();
+        else done.current(result);
       })
       .catch((e: unknown) => {
         if (ac.signal.aborted) return;
-        setState({ phase: 'error', message: e instanceof Error ? e.message : String(e) });
+        if (e instanceof NoProjectError && e.reason === 'empty') return empty.current(e.folder);
+        if (e instanceof NoProjectError) return setState({ phase: 'no-gradle', error: e });
+        setState({ phase: 'error', message: e instanceof Error ? e.message : String(e), memory: isOutOfMemory(e) });
       });
     return () => ac.abort();
   }, [source, options, attempt]);
@@ -57,20 +72,77 @@ export function AnalyzingView({ source, options, onDone, onCancel }: Props) {
     onCancel();
   };
 
-  if (state.phase === 'error') {
+  if (state.phase === 'no-gradle') {
+    const found = Object.entries(state.error.found).filter(([, n]) => n) as [FileKind, number][];
     return (
-      <main className="flex flex-1 overflow-auto p-6" data-testid="analysis-error">
+      <main className="flex flex-1 overflow-auto p-6" data-testid="no-gradle">
         <Card className="m-auto w-full max-w-lg">
           <CardHeader>
-            <CardTitle>Analysis failed</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <FolderSearch className="size-4 text-muted-foreground" aria-hidden="true" />
+              <span>
+                No Gradle project found in <span className="font-mono">{state.error.folder}</span>
+              </span>
+            </CardTitle>
+            <CardDescription>CodeBuddy needs the build scripts (settings.gradle or build.gradle, Groovy or Kotlin) to find the modules.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium">Found in this folder</p>
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-lg border bg-muted/30 px-3 py-2 text-xs" data-testid="no-gradle-found">
+                {found.map(([k, n]) => (
+                  <div key={k} className="flex justify-between gap-2">
+                    <dt className="text-muted-foreground">{KIND_LABEL[k]}</dt>
+                    <dd className="font-mono tabular-nums">{n.toLocaleString()}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <p className="text-sm text-muted-foreground">Pick the folder that contains settings.gradle or settings.gradle.kts: usually the one above app/.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={onCancel}>
+                <ArrowLeft data-icon="inline-start" /> Back
+              </Button>
+              <Button onClick={picker.open} data-testid="pick-another">
+                <FolderOpen data-icon="inline-start" /> Pick another folder
+              </Button>
+              {picker.input}
+            </div>
+          </CardContent>
+        </Card>
+      </main>
+    );
+  }
+
+  if (state.phase === 'error') {
+    return (
+      <main className="flex flex-1 overflow-auto p-6" data-testid="analysis-error" data-memory={state.memory || undefined}>
+        <Card className="m-auto w-full max-w-lg">
+          <CardHeader>
+            <CardTitle>{state.memory ? 'The browser ran out of memory' : 'Analysis failed'}</CardTitle>
             <CardDescription className="font-mono">{source.name}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Alert variant="destructive">
-              <CircleX />
-              <AlertTitle>Something went wrong while reading the project</AlertTitle>
-              <AlertDescription className="font-mono text-xs break-all">{state.message}</AlertDescription>
-            </Alert>
+            {state.memory ? (
+              <Alert>
+                <MemoryStick />
+                <AlertTitle>This project needs more memory than the tab could get</AlertTitle>
+                <AlertDescription>
+                  <ul className="mt-1 list-disc space-y-1 pl-4">
+                    {MEMORY_TIPS.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
+                  {state.message && <p className="mt-2 font-mono text-xs break-all">{state.message}</p>}
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <Alert variant="destructive">
+                <CircleX />
+                <AlertTitle>Something went wrong while reading the project</AlertTitle>
+                <AlertDescription className="font-mono text-xs break-all">{state.message}</AlertDescription>
+              </Alert>
+            )}
             <div className="flex gap-2">
               <Button variant="outline" onClick={onCancel}>
                 <ArrowLeft data-icon="inline-start" /> Back

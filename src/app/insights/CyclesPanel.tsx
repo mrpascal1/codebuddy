@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronRight, CircleCheck, Repeat2, Waypoints } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,6 +20,8 @@ const EXPLAIN: Record<CycleLevel, string> = {
 };
 /** Arrows listed per cycle before "show all". */
 const EDGE_PAGE = 60;
+/** Cycles listed at once; more on request, so a project with hundreds of cycles stays responsive. */
+const CYCLE_PAGE = 50;
 
 interface Props {
   model: ProjectModel;
@@ -35,6 +37,8 @@ interface Props {
 export function CyclesPanel({ model, cycles, level, onLevel, onShow, onNode }: Props) {
   const list = cycles[KEY[level]];
   const [one, many] = NOUN[level];
+  const [limit, setLimit] = useState(CYCLE_PAGE);
+  useEffect(() => setLimit(CYCLE_PAGE), [level, cycles]);
   return (
     <div className="space-y-4" data-testid="cycles-panel">
       <div className="flex flex-wrap items-center gap-3">
@@ -58,11 +62,20 @@ export function CyclesPanel({ model, cycles, level, onLevel, onShow, onNode }: P
           </EmptyHeader>
         </Empty>
       ) : (
-        <ul className="space-y-3" data-testid="cycle-list">
-          {list.map((c, i) => (
-            <CycleCard key={`${level}:${c.nodes[0]}:${i}`} model={model} cycle={c} noun={c.nodes.length === 1 ? one : many} onShow={onShow} onNode={onNode} />
-          ))}
-        </ul>
+        <>
+          <ul className="space-y-3" data-testid="cycle-list">
+            {list.slice(0, limit).map((c, i) => (
+              <CycleCard key={`${level}:${c.nodes[0]}:${i}`} model={model} cycle={c} noun={c.nodes.length === 1 ? one : many} onShow={onShow} onNode={onNode} />
+            ))}
+          </ul>
+          {list.length > limit && (
+            <div className="flex justify-center">
+              <Button variant="outline" size="sm" onClick={() => setLimit((l) => l + CYCLE_PAGE)} data-testid="more-cycles">
+                Show {Math.min(CYCLE_PAGE, list.length - limit)} more of {list.length - limit}
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

@@ -124,7 +124,22 @@ export function diIndex(model: ProjectModel): DiIndex | undefined {
 }
 
 /** Bindings and containers shown under the filter (source sets, flavor, build type). */
-export function diVisibility(model: ProjectModel, f: GraphFilter): { bindings: Set<number>; containers: Set<string> } {
+const visCache = new WeakMap<ProjectModel, { f: GraphFilter; v: DiVisibility }>();
+type DiVisibility = { bindings: ReadonlySet<number>; containers: ReadonlySet<string> };
+
+/**
+ * The bindings and containers the filter shows. The last answer per model is kept: the DI tab, its tree, its counts
+ * and the inspectors all ask for the same filter, and on 50k classes each answer takes tens of milliseconds.
+ */
+export function diVisibility(model: ProjectModel, f: GraphFilter): DiVisibility {
+  const hit = visCache.get(model);
+  if (hit && hit.f === f) return hit.v;
+  const v = computeDiVisibility(model, f);
+  visCache.set(model, { f, v });
+  return v;
+}
+
+function computeDiVisibility(model: ProjectModel, f: GraphFilter): DiVisibility {
   const di = model.di;
   const code = model.code;
   const bindings = new Set<number>();
@@ -242,6 +257,20 @@ function bindingLevel(idx: DiIndex, vis: ReturnType<typeof diVisibility>, f: Gra
     const id = bindingNodeId(bi);
     nodes.set(id, { id, type: 'binding', label: qualified(b), category: bindingCategory(b.kind), framework: b.frameworks[0], container: b.container, binding: bi, key: b.key });
   }
+  // Without a scope or focus every node is drawn: when there are too many, count them (missing and framework types
+  // included) without building the links.
+  if (!scope && !(focus && nodes.has(focus.id)) && vis.bindings.size > DI_NODE_CAP) {
+    const extra = new Set<string>();
+    for (const bi of vis.bindings)
+      for (const n of di.bindings[bi]!.needs) {
+        if (n.targets.some((t) => vis.bindings.has(t))) continue;
+        if (n.builtin) {
+          if (f.showDiBuiltins) extra.add(`n:${n.builtin}:${n.key}`);
+        } else extra.add(`m:${n.key}`);
+      }
+    return { nodes: [], links: [], groups: [], tooLarge: nodes.size + extra.size };
+  }
+
   const links = new Map<string, DiLink>();
   for (const bi of vis.bindings) {
     const b = di.bindings[bi]!;

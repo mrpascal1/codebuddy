@@ -1,8 +1,12 @@
 import type { AnalysisProgress } from '@/core/analyze';
+import { joinLarge } from './chunks';
+import { WorkerCrash } from './crash';
+
+export { WorkerCrash };
 import type { ReadReply, WorkerRequest, WorkerResponse } from './protocol';
 import AnalysisWorker from './analysis.worker?worker&inline';
 
-type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; onProgress?: (p: AnalysisProgress) => void };
+type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; onProgress?: (p: AnalysisProgress) => void; arrays: unknown[][] };
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 /** Promise wrapper around one analysis worker. */
@@ -26,21 +30,31 @@ export class AnalysisWorkerClient {
         p.onProgress?.(ev.data.progress);
         return;
       }
+      if ('chunk' in ev.data) {
+        const into = (p.arrays[ev.data.chunk] ??= []);
+        for (const item of ev.data.items) into.push(item);
+        return;
+      }
       this.pending.delete(ev.data.id);
-      if (ev.data.ok) p.resolve(ev.data.result);
-      else p.reject(new Error(ev.data.error));
+      if (!ev.data.ok) p.reject(new Error(ev.data.error));
+      else if (!ev.data.arrays) p.resolve(ev.data.result);
+      else {
+        for (let i = 0; i < ev.data.arrays; i++) p.arrays[i] ??= [];
+        p.resolve(joinLarge(ev.data.result, p.arrays));
+      }
     };
     this.worker.onerror = (ev) => {
-      const err = new Error(ev.message || 'Worker failed to start');
-      for (const p of this.pending.values()) p.reject(err);
-      this.pending.clear();
+      ev.preventDefault();
+      this.fail(new WorkerCrash(ev.message || ''));
     };
+    this.worker.onmessageerror = () => this.fail(new Error('A reply from the analysis worker could not be read'));
   }
 
   request<T>(msg: DistributiveOmit<WorkerRequest, 'id'>, opts: { transfer?: Transferable[]; onProgress?: (p: AnalysisProgress) => void } = {}): Promise<T> {
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
-      this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject, onProgress: opts.onProgress });
+      if (this.dead) return reject(this.dead);
+      this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject, onProgress: opts.onProgress, arrays: [] });
       this.worker.postMessage({ ...msg, id } as WorkerRequest, opts.transfer ?? []);
     });
   }
@@ -60,10 +74,17 @@ export class AnalysisWorkerClient {
     this.worker.postMessage({ type: 'read-reply', readId, files } satisfies ReadReply, transfer);
   }
 
+  private dead?: Error;
+
+  private fail(err: Error) {
+    this.dead ??= err;
+    for (const p of this.pending.values()) p.reject(err);
+    this.pending.clear();
+  }
+
   /** Stops the worker immediately; pending requests reject. Used for cancel. */
   terminate(): void {
     this.worker.terminate();
-    for (const p of this.pending.values()) p.reject(new Error('Worker terminated'));
-    this.pending.clear();
+    this.fail(new Error('Worker terminated'));
   }
 }

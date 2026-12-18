@@ -10,7 +10,7 @@ import { METRIC_INFO, type Level, type LevelMetric } from '@/core/quality/levels
 import type { ClassRow, QualityReport, RowLevels } from '@/core/quality/metrics';
 import { LevelBadge, LevelDot } from './LevelBadge';
 
-const PAGE = 300;
+const PAGE = 100;
 
 interface Column {
   key: string;

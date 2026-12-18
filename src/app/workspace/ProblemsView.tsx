@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowUpRight, CircleAlert, CircleCheck, CircleX, Info } from 'lucide-react';
+import { ArrowUpRight, CircleAlert, CircleCheck, CircleX, Info, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -13,15 +13,17 @@ const ICON: Record<Severity, typeof Info> = { error: CircleX, warning: CircleAle
 const LABEL: Record<Severity, string> = { error: 'Errors', warning: 'Warnings', info: 'Notes' };
 const ORDER: Severity[] = ['error', 'warning', 'info'];
 /** Rows drawn at once; more on request, so very large projects stay responsive. */
-const PAGE = 300;
+const PAGE = 100;
 
 interface Props {
   problems: Diagnostic[];
+  /** Quality and rule checks haven't arrived from the worker yet. */
+  loading?: boolean;
   onSelectModule: (id: string) => void;
   onLink: (link: DiagnosticLink) => void;
 }
 
-export function ProblemsView({ problems, onSelectModule, onLink }: Props) {
+export function ProblemsView({ problems, loading, onSelectModule, onLink }: Props) {
   const counts = useMemo(() => {
     const c: Record<Severity, number> = { error: 0, warning: 0, info: 0 };
     for (const d of problems) c[d.severity]++;
@@ -45,6 +47,13 @@ export function ProblemsView({ problems, onSelectModule, onLink }: Props) {
     [problems, shown, categories],
   );
 
+  if (problems.length === 0 && loading) {
+    return (
+      <div className="flex size-full items-center justify-center gap-2 p-8 text-sm text-muted-foreground" role="status" data-testid="problems-view" data-loading="true">
+        <Loader2 className="size-4 animate-spin" aria-hidden /> Checking class quality and rules…
+      </div>
+    );
+  }
   if (problems.length === 0) {
     return (
       <Empty className="h-full" data-testid="problems-view">
@@ -66,7 +75,7 @@ export function ProblemsView({ problems, onSelectModule, onLink }: Props) {
           {ORDER.map((s) => {
             const Icon = ICON[s];
             return (
-              <ToggleGroupItem key={s} value={s} aria-label={LABEL[s]}>
+              <ToggleGroupItem key={s} value={s}>
                 <Icon /> {LABEL[s]} <span className="font-mono tabular-nums">{counts[s]}</span>
               </ToggleGroupItem>
             );
@@ -82,7 +91,7 @@ export function ProblemsView({ problems, onSelectModule, onLink }: Props) {
           data-testid="problem-categories"
         >
           {CATEGORY_ORDER.filter((c) => byCategory.has(c)).map((c) => (
-            <ToggleGroupItem key={c} value={c} aria-label={CATEGORY_LABEL[c]} data-testid={`problem-category-${c}`}>
+            <ToggleGroupItem key={c} value={c} data-testid={`problem-category-${c}`}>
               {CATEGORY_LABEL[c]} <span className="font-mono tabular-nums">{byCategory.get(c)}</span>
             </ToggleGroupItem>
           ))}

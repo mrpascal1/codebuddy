@@ -36,7 +36,7 @@ export function FilterPopover({ filter, onChange, choices }: { filter: GraphFilt
           {changed && <Badge className="ml-0.5 size-1.5 rounded-full p-0" aria-label="Filters changed" />}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 space-y-4">
+      <PopoverContent align="end" className="w-80 space-y-4" aria-label="Filters">
         <fieldset className="space-y-2">
           <legend className="mb-2 text-xs font-medium text-muted-foreground">Show dependencies and code of</legend>
           {SCOPES.map((s) => (

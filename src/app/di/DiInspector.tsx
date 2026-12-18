@@ -22,7 +22,7 @@ export interface DiNav {
   onClass: (classIndex: number) => void;
   onModule: (id: string) => void;
   /** Bindings the current filter shows; others are left out of every list. */
-  visible: Set<number>;
+  visible: ReadonlySet<number>;
 }
 
 const LINK_TEXT: Record<string, string> = {
@@ -78,7 +78,7 @@ function BindingButton({ idx, i, onNode, hint = true }: { idx: DiIndex; i: numbe
 }
 
 /** One need: what is asked for and what answers it, expandable to the line asking for it. */
-function NeedRow({ model, idx, b, n, visible, onNode }: { model: ProjectModel; idx: DiIndex; b: DiBinding; n: DiNeed; visible: Set<number>; onNode: (id: string) => void }) {
+function NeedRow({ model, idx, b, n, visible, onNode }: { model: ProjectModel; idx: DiIndex; b: DiBinding; n: DiNeed; visible: ReadonlySet<number>; onNode: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const targets = n.targets.filter((t) => visible.has(t));
   const type = n.wrapper ? `${n.wrapper}<${n.type}>` : n.type;
@@ -484,7 +484,7 @@ export function DiLinkDetails({ model, link, label, nav }: { model: ProjectModel
 }
 
 /** "In DI" section of the module-link inspector: bindings in one module that get what they need from the other. */
-export function ModuleLinkDiUse({ model, from, to, visible, onNode }: { model: ProjectModel; from: string; to: string; visible: Set<number>; onNode: (id: string) => void }) {
+export function ModuleLinkDiUse({ model, from, to, visible, onNode }: { model: ProjectModel; from: string; to: string; visible: ReadonlySet<number>; onNode: (id: string) => void }) {
   const idx = diIndex(model);
   const uses = useMemo(() => moduleDiUse(model, from, to).filter((u) => visible.has(u.binding) && visible.has(u.target)), [model, from, to, visible]);
   if (!idx || !idx.di.bindings.length) return null;
@@ -520,7 +520,7 @@ export function ModuleLinkDiUse({ model, from, to, visible, onNode }: { model: P
 }
 
 /** DI section of the class inspector: what the class provides and receives. */
-export function ClassDiSection({ model, classIndex, visible, onNode }: { model: ProjectModel; classIndex: number; visible: Set<number>; onNode: (id: string) => void }) {
+export function ClassDiSection({ model, classIndex, visible, onNode }: { model: ProjectModel; classIndex: number; visible: ReadonlySet<number>; onNode: (id: string) => void }) {
   const idx = diIndex(model);
   const list = (idx?.bindingsOfClass.get(classIndex) ?? []).filter((i) => visible.has(i));
   if (!idx || !list.length) return null;

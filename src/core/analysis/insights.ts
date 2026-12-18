@@ -19,6 +19,11 @@ export interface Insights {
 
 const cache = new WeakMap<ProjectModel, Insights>();
 
+/** Records insights worked out elsewhere (in the analysis worker) for this model, so insightsOf doesn't redo them. */
+export function setInsights(model: ProjectModel, insights: Insights): void {
+  cache.set(model, insights);
+}
+
 export function insightsOf(model: ProjectModel): Insights {
   let i = cache.get(model);
   if (i) return i;

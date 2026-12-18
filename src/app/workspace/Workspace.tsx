@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CircleAlert, Crosshair, Download, Ellipsis, FolderOpen, Gauge, Library, Lightbulb, Network, RefreshCw, Repeat2, Search, Shapes, Share, Syringe, X } from 'lucide-react';
+import { CircleAlert, Crosshair, Download, Ellipsis, FolderOpen, Gauge, Library, Lightbulb, Loader2, Network, RefreshCw, Repeat2, Search, Shapes, Share, Syringe, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -7,12 +8,12 @@ import { Kbd } from '@/components/ui/kbd';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { codeGraph, codeIndex, levelCounts, packageNodeId, shortPackage, type CodeLevel, type CodeScope, type FocusSpec } from '@/core/graph/codeGraph';
+import { codeGraph, codeIndex, levelCounts, packageNodeId, shortPackage, type CodeGraphView, type CodeLevel, type CodeScope, type FocusSpec } from '@/core/graph/codeGraph';
 import { bindingLabel, diGraph, diIndex, diLevelCounts, diVisibility, type DiLevel, type DiScope } from '@/core/graph/diGraph';
 import { SCOPE_LABEL, buildLogicIds, moduleGraph, variantChoices, type GraphFilter } from '@/core/graph/moduleGraph';
 import type { ProjectModel } from '@/core/model';
-import { createSnapshot, snapshotFileName } from '@/core/snapshot';
-import { allProblems, evaluateRules, insightsOf } from '@/core/analysis/insights';
+import { snapshotFileName } from '@/core/snapshot';
+import { allProblems, insightsOf } from '@/core/analysis/insights';
 import type { Cycle } from '@/core/analysis/cycles';
 import type { ModuleMetrics } from '@/core/analysis/metrics';
 import type { ArchRule } from '@/core/analysis/rules';
@@ -23,7 +24,6 @@ import { QualityInspector } from '@/app/quality/QualityInspector';
 import { ThresholdsDialog } from '@/app/quality/ThresholdsDialog';
 import { DEFAULT_QUALITY_STATE, type QualityState } from '@/app/quality/qualityModel';
 import { overridesOf, withOverrides, type Thresholds } from '@/core/quality/levels';
-import { classQuality, qualityProblems, rowLevels } from '@/core/quality/metrics';
 import { RAMP_STEPS } from '@/app/graph/palette';
 import { ModuleGraphCanvas } from '@/app/graph/ModuleGraphCanvas';
 import { DEFAULT_LAYOUT, type LayoutOptions } from '@/app/graph/layout';
@@ -46,6 +46,8 @@ import { Inspector, type Selection } from './Inspector';
 import { LibrariesView } from './LibrariesView';
 import { ModuleTree } from './ModuleTree';
 import { ProblemsView } from './ProblemsView';
+import { useDerived } from './useDerived';
+import type { AnalysisSession } from '@/app/analysis/session';
 
 type Focus = FocusSpec;
 type GraphViewKey = 'modules' | 'code' | 'di';
@@ -62,6 +64,11 @@ const COLOR_BY_LABEL: Record<ColorBy, string> = {
   lines: 'Lines of code',
 };
 
+const EMPTY_CODE: CodeGraphView = { nodes: [], links: [], groups: [] };
+const EMPTY_COUNTS: Record<CodeLevel, number> = { package: 0, file: 0, class: 0 };
+const EMPTY_DI_COUNTS: Record<DiLevel, number> = { containers: 0, bindings: 0 };
+const EMPTY_SET = new Set<number>();
+
 /** A cycle drawn on its own: only its members are shown. */
 interface CycleView {
   level: Cycle['level'];
@@ -71,6 +78,8 @@ interface CycleView {
 
 interface Props {
   model: ProjectModel;
+  /** The worker holding this model: class metrics, quality checks, rules and saving are worked out there. */
+  session: AnalysisSession;
   initialFilter: GraphFilter;
   /** Architecture rules (kept by the app, so they survive a re-scan). */
   rules: ArchRule[];
@@ -85,7 +94,7 @@ interface Props {
   onAbout: () => void;
 }
 
-export function Workspace({ model, initialFilter, rules, onRulesChange, thresholds, onThresholdsChange, origin, onRescan, onClose, onAbout }: Props) {
+export function Workspace({ model, session, initialFilter, rules, onRulesChange, thresholds, onThresholdsChange, origin, onRescan, onClose, onAbout }: Props) {
   const [view, setView] = useState<WorkspaceView>('modules');
   const [filter, setFilter] = useState(initialFilter);
   const [selection, setSelection] = useState<Selection>(null);
@@ -107,12 +116,13 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
   const [layouts, setLayouts] = useState<Record<GraphViewKey, LayoutOptions>>({ modules: DEFAULT_LAYOUT, code: DEFAULT_LAYOUT, di: DEFAULT_LAYOUT });
   const layoutOf = useCallback((k: GraphViewKey) => ({ layout: layouts[k], onLayout: (l: LayoutOptions) => setLayouts((all) => ({ ...all, [k]: l })) }), [layouts]);
 
+  // Worked out in the analysis worker when the model was made (so this is a cache hit).
   const insights = useMemo(() => insightsOf(model), [model]);
-  const ruleResults = useMemo(() => evaluateRules(model, rules), [model, rules]);
   const limits = useMemo(() => withOverrides(thresholds), [thresholds]);
-  const quality = useMemo(() => classQuality(model, filter), [model, filter]);
-  const qualityLevels = useMemo(() => new Map(quality.rows.map((r) => [r.unit, rowLevels(r, limits)])), [quality, limits]);
-  const qualityIssues = useMemo(() => qualityProblems(model, limits), [model, limits]);
+  // Class metrics, levels, quality problems and rule results come from the session worker; until the first answer
+  // they are empty and `derived.ready` is false, and while a newer one is on its way `derived.updating` is true.
+  const derived = useDerived(session, filter, rules, thresholds);
+  const { quality, levels: qualityLevels, ruleResults, qualityIssues } = derived;
   const problems = useMemo(() => allProblems(model, ruleResults, qualityIssues), [model, ruleResults, qualityIssues]);
   const modulePaths = useMemo(() => new Map(model.modules.map((m) => [m.id, m.build ? `${m.build} ${m.path}` : m.path])), [model]);
   const modulePath = useCallback((id: string) => modulePaths.get(id) ?? id, [modulePaths]);
@@ -132,10 +142,15 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
   const codeCycle = cycleView && cycleView.level !== 'module' && view === 'code' && codeLevel === cycleView.level ? cycleView.nodes : undefined;
   const graph = useMemo(() => moduleGraph(model, filter, focus ?? undefined, moduleCycle), [model, filter, focus, moduleCycle]);
   const links = useMemo(() => new Map(graph.links.map((l) => [l.id, l])), [graph]);
-  const code = useMemo(
+  // The code graph, its level counts and the DI counts are only built while something shows them: on 50k classes
+  // each takes tens of milliseconds, too much to redo on every filter change for a tab that isn't open.
+  const needCode = view === 'code' || selection?.type === 'code-link';
+  const makeCode = useCallback(
     () => codeGraph(model, filter, codeLevel, codeCycle ? undefined : codeScope, codeCycle ? undefined : (codeFocus ?? undefined), codeCycle),
     [model, filter, codeLevel, codeScope, codeFocus, codeCycle],
   );
+  const code = useMemo(() => (needCode ? makeCode() : EMPTY_CODE), [needCode, makeCode]);
+  const codeNow = code;
   // Arrows that form cycles, by the link ids each graph uses.
   const cycleLinks = useMemo(() => {
     const ids = (cs: Cycle[], id: (from: string, to: string) => string) => new Set(cs.flatMap((c) => c.edges.map((e) => id(e.from, e.to))));
@@ -147,15 +162,17 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
   }, [insights]);
   const metricSteps = useMemo(() => moduleSteps(insights.metrics.modules, colorBy), [insights, colorBy]);
   const codeLinks = useMemo(() => new Map(code.links.map((l) => [l.id, l])), [code]);
-  const counts = useMemo(() => levelCounts(model, filter), [model, filter]);
+  const counts = useMemo(() => (view === 'code' ? levelCounts(model, filter) : EMPTY_COUNTS), [view, model, filter]);
   // The DI graph is only built while its tab is open.
   const di = useMemo(
     () => (view === 'di' ? diGraph(model, filter, diLevel, diFocus ? undefined : diScope, diFocus ?? undefined) : { nodes: [], links: [], groups: [] }),
     [view, model, filter, diLevel, diScope, diFocus],
   );
   const diLinks = useMemo(() => new Map(di.links.map((l) => [l.id, l])), [di]);
-  const diCounts = useMemo(() => diLevelCounts(model, filter), [model, filter]);
-  const diVisible = useMemo(() => diVisibility(model, filter).bindings, [model, filter]);
+  const diCounts = useMemo(() => (view === 'di' ? diLevelCounts(model, filter) : EMPTY_DI_COUNTS), [view, model, filter]);
+  // Which bindings the filter shows, for the DI and class inspectors.
+  const needDiVisible = view === 'di' || selection?.type === 'di' || selection?.type === 'di-link' || selection?.type === 'code';
+  const diVisible = useMemo(() => (needDiVisible ? diVisibility(model, filter).bindings : EMPTY_SET), [needDiVisible, model, filter]);
   const problemCount = problems.filter((d) => d.severity !== 'info').length;
 
   const codeLabel = useCallback(
@@ -193,8 +210,12 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
   );
 
   const exportSnapshot = useCallback(() => {
-    downloadBlob(snapshotFileName(model), new Blob([JSON.stringify(createSnapshot(model, { filter, rules, thresholds }), null, 1)], { type: 'application/json' }));
-  }, [model, filter, rules, thresholds]);
+    // Written in the worker: turning a large model into JSON would hold up the page.
+    session
+      .saveSnapshot(filter, rules, thresholds)
+      .then((json) => downloadBlob(snapshotFileName(model), new Blob([json], { type: 'application/json' })))
+      .catch((e: unknown) => toast.error('Could not save the analysis', { description: e instanceof Error ? e.message : String(e) }));
+  }, [session, model, filter, rules, thresholds]);
 
   // What the Export dialog can save: each view as it is now. Graphs are only built when picked in the dialog.
   const exportSources = useMemo<ExportSources>(() => {
@@ -242,6 +263,7 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
           stem: `code-${LEVEL_LABEL[codeLevel].toLowerCase()}`,
           prepare: () => {
             if (!model.code) return { empty: 'This saved analysis has no code analysis. Open the project folder again.', nodes: 0, links: 0 };
+            const code = needCode ? codeNow : makeCode();
             if (code.tooLarge) return { empty: `${code.tooLarge.toLocaleString()} ${LEVEL_LABEL[codeLevel].toLowerCase()} are too many to draw. Narrow the Code view to a module or package, or focus on a node, then export.`, nodes: 0, links: 0 };
             if (!code.nodes.length) return { empty: 'Nothing to show with the current filters.', nodes: 0, links: 0 };
             return {
@@ -291,7 +313,7 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
       },
       saveJson: exportSnapshot,
     };
-  }, [model, filter, insights, quality, qualityLevels, problems, choices, modulePath, graph, code, di, view, codeLevel, codeScope, codeFocus, codeCycle, diLevel, diScope, diFocus, focus, moduleCycle, cycleView, cycleLinks, colorBy, metricSteps, layouts, qualityState, thresholds, codeLabel, diLabel, exportSnapshot]);
+  }, [model, filter, insights, quality, qualityLevels, problems, choices, modulePath, graph, codeNow, needCode, makeCode, di, view, codeLevel, codeScope, codeFocus, codeCycle, diLevel, diScope, diFocus, focus, moduleCycle, cycleView, cycleLinks, colorBy, metricSteps, layouts, qualityState, thresholds, codeLabel, diLabel, exportSnapshot]);
 
   const selectQuality = useCallback((unit: number) => {
     setSelection({ type: 'quality', id: String(unit) });
@@ -477,27 +499,28 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
             {projectModules} modules
           </Badge>
         </div>
+        {/* These tabs switch the view below; there are no tab panels for them to point at. */}
         <Tabs value={view} onValueChange={(v) => setView(v as WorkspaceView)}>
           <TabsList>
-            <TabsTrigger value="modules" data-testid="tab-modules">
+            <TabsTrigger aria-controls={undefined} value="modules" data-testid="tab-modules">
               <Network /> Modules
             </TabsTrigger>
-            <TabsTrigger value="code" data-testid="tab-code">
+            <TabsTrigger aria-controls={undefined} value="code" data-testid="tab-code">
               <Shapes /> Code
             </TabsTrigger>
-            <TabsTrigger value="di" data-testid="tab-di">
+            <TabsTrigger aria-controls={undefined} value="di" data-testid="tab-di">
               <Syringe /> DI
             </TabsTrigger>
-            <TabsTrigger value="libraries" data-testid="tab-libraries">
+            <TabsTrigger aria-controls={undefined} value="libraries" data-testid="tab-libraries">
               <Library /> Libraries
             </TabsTrigger>
-            <TabsTrigger value="insights" data-testid="tab-insights">
+            <TabsTrigger aria-controls={undefined} value="insights" data-testid="tab-insights">
               <Lightbulb /> Insights
             </TabsTrigger>
-            <TabsTrigger value="quality" data-testid="tab-quality">
+            <TabsTrigger aria-controls={undefined} value="quality" data-testid="tab-quality">
               <Gauge /> Quality
             </TabsTrigger>
-            <TabsTrigger value="problems" data-testid="tab-problems">
+            <TabsTrigger aria-controls={undefined} value="problems" data-testid="tab-problems">
               <CircleAlert /> Problems
               {problemCount > 0 && (
                 <Badge variant="destructive" className="ml-0.5 h-4 px-1 font-mono text-[10px]">
@@ -675,6 +698,7 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
             {view === 'quality' && (
               <QualityView
                 model={model}
+                loading={!derived.ready}
                 report={quality}
                 levels={qualityLevels}
                 thresholds={limits}
@@ -686,7 +710,7 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
                 modulePath={modulePath}
               />
             )}
-            {view === 'problems' && <ProblemsView problems={problems} onSelectModule={selectModule} onLink={openLink} />}
+            {view === 'problems' && <ProblemsView problems={problems} loading={!derived.ready} onSelectModule={selectModule} onLink={openLink} />}
           </main>
         </ResizablePanel>
         <ResizableHandle />
@@ -763,6 +787,11 @@ export function Workspace({ model, initialFilter, rules, onRulesChange, threshol
             {insights.cycles.modules.length > 0 && `${insights.cycles.modules.length} module cycle${insights.cycles.modules.length === 1 ? '' : 's'} · `}
             {insights.cycles.packages.length} package cycle{insights.cycles.packages.length === 1 ? '' : 's'}
           </button>
+        )}
+        {(!derived.ready || derived.updating) && (
+          <span className="flex items-center gap-1" role="status" data-testid="status-updating">
+            <Loader2 className="size-3 animate-spin" aria-hidden /> {derived.ready ? 'Updating…' : 'Measuring classes…'}
+          </span>
         )}
         <span className="ml-auto min-w-0 !shrink truncate" title={origin}>
           {origin}

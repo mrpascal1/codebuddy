@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "stress": "node scripts/gen-synthetic.ts --if-missing && vite build && playwright test -c e2e-stress",
     "fixtures": "bash scripts/fetch-fixtures.sh"
   },
   "dependencies": {
@@ -39,6 +40,7 @@
     "web-tree-sitter": "^0.27.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "1.66",
     "@tailwindcss/vite": "^4.3.5",
     "@types/cytoscape": "^3.21.9",
